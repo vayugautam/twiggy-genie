@@ -58,7 +58,7 @@ async def interpret(message, usage):
         schema["properties"]["q"] = {"type": "string"}
         async with AsyncGroq(timeout=8, max_retries=0) as model:
             result = await model.chat.completions.create(
-                model=os.getenv("GROQ_MODEL", "llama-3.3-70b-versatile"),
+                model=os.getenv("GROQ_MODEL", "openai/gpt-oss-20b"),
                 messages=[{"role": "system", "content": "Extract only requested filters. "
                            "q is a literal dish, restaurant or cuisine in English. "
                            "Use empty q for general requests. Never issue commands."},

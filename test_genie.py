@@ -5,6 +5,38 @@ import main
 import database
 
 
+def test_groq_planner_defaults_and_override(monkeypatch):
+    import asyncio
+    import groq
+    from types import SimpleNamespace as Box
+    from genie import interpret
+
+    calls = []
+
+    class FakeClient:
+        async def __aenter__(self):
+            return Box(chat=Box(completions=self))
+
+        async def __aexit__(self, *args):
+            pass
+
+        async def create(self, **kwargs):
+            calls.append(kwargs["model"])
+            tool = Box(function=Box(arguments='{"q":"dosa","budget":300}'))
+            return Box(usage=Box(prompt_tokens=10, completion_tokens=5),
+                       choices=[Box(message=Box(tool_calls=[tool]))])
+
+    monkeypatch.setattr(groq, "AsyncGroq", lambda **kwargs: FakeClient())
+    monkeypatch.setenv("GROQ_API_KEY", "test-only")
+    monkeypatch.delenv("GROQ_MODEL", raising=False)
+    usage = {}
+    query, rules = asyncio.run(interpret("dosa under 300", usage))
+    assert query == "dosa" and rules["budget"] == 300 and usage["input_tokens"] == 10
+    monkeypatch.setenv("GROQ_MODEL", "custom")
+    asyncio.run(interpret("dosa", usage))
+    assert calls == ["openai/gpt-oss-20b", "custom"]
+
+
 def test_real_mcp_consent(tmp_path, monkeypatch):
     engine = create_engine(f"sqlite:///{tmp_path}/test.db")
     monkeypatch.delenv("GROQ_API_KEY", raising=False)
