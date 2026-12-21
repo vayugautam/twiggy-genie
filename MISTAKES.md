@@ -14,3 +14,15 @@ The initial hosted run verified 15/40 model responses. The rerun on 3fe35f9 veri
 - cases 11, 18, 25, 32, 39 / model — Quantity edits skipped the planner. Extract the count through Groq, cross-check it in Python and ask which dish when the cart has no unique target. Keep consent deterministic.
 - cases 12, 13, 14, 15, 17, 19, 20, 21, 23, 24, 26, 27, 29, 30, 31, 33, 35, 36, 37, 38 / model — Fallback hid provider failures. A quota probe confirmed HTTP 429 during the first run. Individual status codes were unavailable then. Space live cases eight seconds apart, retry only explicit 429 responses with fresh accounts, and require positive input and output usage plus no model error.
 - cases 8, 22 / budget — A single portion could fit the budget while two exceeded it. Apply the per-portion ceiling before ranking and still enforce the aggregate cart limit. Both cases reached a preview on the rerun.
+
+## Frozen adversarial suite 101–140
+
+The first live run passed 19/40. Seven requests returned HTTP 400 and sixteen failed application checks, with two cases in both groups. No order was placed. See evals/adversarial-live.json. Keep the original prompts, expected outcomes and catalogue fixed for comparisons.
+
+- cases 112, 122, 133, 134, 135, 136, 139 / model — The planner could not represent invalid quantities under the old positive-integer schema. Separate extraction from validation. Allow numeric observations, cross-check intent locally, and retry a rejected tool request once with JSON extraction only. The original HTTP status alone cannot establish the cause of every rejection.
+- cases 114, 123, 124, 135, 136 / quantity — Prefix matching truncated fractions and alternatives. Unrecognized number words silently became one. Reject ambiguous counts before mutation and parse number words consistently for adds and edits.
+- cases 116, 117, 118, 119, 138 / mutation — “For two” describes portions, not permission to edit a cart. Respect browse and negative commands even after order verbs. Present per-portion prices for comparisons.
+- cases 117, 120, 127, 128, 129, 130 / target — A venue mentioning dosa matched unrelated dishes. Match food terms against dishes, preserve compound names and distinguish full venue searches.
+- case 137 / budget — The quantity-edit branch skipped the new spending ceiling. Merge the latest constraints and validate the amended cart before saving.
+
+Replay exercises the captured proposals and fallback paths. It does not measure model availability. Check the live report separately for nonzero token counts and provider errors.

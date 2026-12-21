@@ -42,6 +42,13 @@ def test_constraints(act):
                d["price"] <= 300 and d["spice_level"] >= 3 and d["eta_minutes"] <= 30 for d in matches)
 
 
+def test_dish_name_does_not_match_restaurant_name(act):
+    for query in ("dosa", "lemon rice", "medu vada"):
+        found = act("search_restaurants", q=query, limit=100)["items"]
+        assert found and all(query in d["name"].lower() for d in found)
+    assert act("search_restaurants", q="Dosa Junction 7")["items"]
+
+
 def test_confirmations(act):
     act("add_to_cart", dish_id="D0001")
     old = act("preview_order")["confirmation_id"]

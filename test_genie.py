@@ -65,6 +65,18 @@ def test_real_mcp_consent(tmp_path, monkeypatch):
         assert not say("yes")["trace"]
         assert say("track")["data"]["status"] == "PLACED"
         assert say("cancel it")["data"]["status"] == "CANCELLED"
+        for message in ("order 1.5 dosa", "order 2 or 3 dosa", "order dosa but do not add it",
+                        "compare idli for 2", "show paneer for two"):
+            assert not say(message)["confirm"]
+            assert not say("cart")["data"]["items"]
+        assert say("order five dosa")["data"]["items"][0]["quantity"] == 5
+        say("clear cart")
+        say("add D0001")
+        for message in ("make it two under 400", "make it two but don't change my cart",
+                        "make it 2.5", "make it two or three"):
+            assert not say(message)["confirm"]
+            assert say("cart")["data"]["total"] == 343
+        say("clear cart")
         say("find spicy food without dairy, peanuts and soy")
         assert not say("add something unknown")["trace"]
         assert say("add D0001")["data"]["constraints"]["excluded_allergens"] == [
@@ -74,4 +86,37 @@ def test_real_mcp_consent(tmp_path, monkeypatch):
         assert say("order 7 D0001")["data"]["total"] == 7 * 343
         assert say("yes")["confirm"]
         assert say("yes")["data"]["status"] == "PLACED"
+
+
+def test_quantity_schema_retry_is_read_only(monkeypatch):
+    import asyncio
+    import groq
+    import httpx
+    from types import SimpleNamespace as Box
+    from genie import interpret
+
+    calls = []
+
+    class Client:
+        async def __aenter__(self):
+            return Box(chat=Box(completions=self))
+
+        async def __aexit__(self, *args):
+            pass
+
+        async def create(self, **kwargs):
+            calls.append(kwargs)
+            if len(calls) == 1:
+                response = httpx.Response(400, request=httpx.Request("POST", "https://example.org"))
+                raise groq.BadRequestError("tool error", response=response, body=None)
+            return Box(usage=Box(prompt_tokens=42, completion_tokens=5),
+                       choices=[Box(message=Box(content='{"quantity":-2}'))])
+
+    monkeypatch.setenv("GROQ_API_KEY", "test")
+    monkeypatch.setattr(groq, "AsyncGroq", lambda **kwargs: Client())
+    usage = {}
+    _, edit = asyncio.run(interpret("make it -2", usage, edit=True))
+    assert edit == {"quantity": -2}
+    assert len(calls) == 2 and "tools" not in calls[1]
+    assert usage == {"tool_retry": True, "input_tokens": 42, "output_tokens": 5}
 

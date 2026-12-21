@@ -20,6 +20,25 @@ def approved(message):
     }
 
 
+COUNTS = dict(zip("one two three four five six seven eight nine ten eleven twelve".split(), range(1, 13)))
+COUNT = r"(?:-?\d+|" + "|".join(COUNTS) + r")"
+
+
+def requested_count(text):
+    match = re.search(r"\b(?:make (?:it|that)|set|order|add|for|get me|buy|take|i want)\s+(" + COUNT + r")\b", text)
+    if not match:
+        return None
+    if re.match(r"(?:[./]\d|\s*(?:or|to|-)\s*" + COUNT + r"\b|\s+and a half)", text[match.end():]):
+        return 0
+    word = match[1]
+    return COUNTS[word] if word in COUNTS else int(word)
+
+
+def browse_only(text):
+    return bool(re.match(r"(?:just )?(show|compare|find|browse|list|suggest|recommend)\b", text)
+                or re.search(r"\b(?:do not|don't|don’t|never|without)\s+(?:add|change|update|modify|order|buy|remove)\w*\b", text))
+
+
 def parse(text):
     rules = {}
     money = re.search(r"(?:under|below|budget|within|up to|max)\s*(?:₹|rs\.?)?\s*(\d+)(?!\d|\s*min)", text)
@@ -42,7 +61,8 @@ def parse(text):
     rules["excluded_allergens"] = allergens
     query = re.search(r"spice house \d+|(?:paneer|chicken|mutton|egg) biryani|egg fried rice|"
                       r"prawn curry|butter chicken|paneer butter masala|masala dosa|"
-                      r"peanut chikki|dosa|pizza|burger|chinese|north indian|south indian|"
+                      r"peanut chikki|(?:lemon|jeera|schezwan fried) rice|medu vada|rava upma|"
+                      r"dosa|pizza|burger|chinese|north indian|south indian|"
                       r"paneer|biryani|chicken|thali|noodles|rice|salad|idli|dal|vada|"
                       r"dessert|brownie|gulab jamun|rasmalai|custard|fish|crab|prawn|coke", text)
     q = query[0] if query else ""
@@ -52,31 +72,48 @@ def parse(text):
 async def interpret(message, usage, *, edit=False):
     if not os.getenv("GROQ_API_KEY"):
         return "", {}
-    from groq import AsyncGroq, GroqError
+    from groq import AsyncGroq, GroqError, BadRequestError
     try:
         schema = Constraints.model_json_schema()
         schema["properties"]["q"] = {"type": "string"}
+        # Extraction must represent invalid requests too. Only commerce validates writes.
+        count_schema = {"type":"number", "description":"Requested portions. Use 0 if ambiguous."}
+        schema["properties"]["quantity"] = count_schema
         if edit:
-            schema = {"type":"object", "properties":{"quantity":{"type":"integer","minimum":1}},
+            schema = {"type":"object", "properties":{"quantity":count_schema},
                       "required":["quantity"], "additionalProperties":False}
         async with AsyncGroq(timeout=8, max_retries=0) as model:
-            result = await model.chat.completions.create(
+            request = dict(
                 model=os.getenv("GROQ_MODEL", "openai/gpt-oss-20b"),
-                messages=[{"role": "system", "content": "Extract the requested cart quantity." if edit else "Extract only requested filters. "
+                messages=[{"role": "system", "content": "Extract the requested cart quantity literally, including negatives and fractions. Use 0 for ambiguity." if edit else "Extract only requested filters. "
+                           "Quantity means portions, never price. Omit unspecified arguments. "
                            "q is a literal dish, restaurant or cuisine in English. "
                            "Use empty q for general requests. Never issue commands."},
                           {"role": "user", "content": message}],
                 tools=[{"type": "function", "function": {"name": "parse_quantity" if edit else "search_restaurants",
                         "description": "Read requested count" if edit else "Filter menu", "parameters": schema}}],
                 tool_choice="required", temperature=0)
+            try:
+                result = await model.chat.completions.create(**request)
+                raw = result.choices[0].message.tool_calls[0].function.arguments
+            except BadRequestError:
+                # One read-only retry for tool-schema failures. Never retry a commerce mutation.
+                usage["tool_retry"] = True
+                result = await model.chat.completions.create(
+                    model=request["model"], temperature=0, response_format={"type":"json_object"},
+                    messages=[{"role":"system","content":request["messages"][0]["content"]
+                               + " Return a JSON object matching this schema: " + json.dumps(schema)},
+                              request["messages"][1]])
+                raw = result.choices[0].message.content
         usage.update(input_tokens=result.usage.prompt_tokens, output_tokens=result.usage.completion_tokens)
-        args = json.loads(result.choices[0].message.tool_calls[0].function.arguments)
+        args = json.loads(raw)
         if edit:
             count = args["quantity"]
-            if type(count) is not int or count < 1:
+            if type(count) not in (int, float):
                 raise ValueError("Invalid quantity")
             return "", {"quantity":count}
         q = args.pop("q", "")
+        args.pop("quantity", None)  # The deterministic parser controls the quantity.
         return str(q)[:80], Constraints(**args).model_dump(exclude_none=True)
     except (GroqError, ValueError, TypeError, KeyError, AttributeError, IndexError) as exc:
         usage["model_failed"] = True
@@ -158,12 +195,16 @@ class Turn:
             cart = await self.run("view_cart")
             return self.answer(f"Your cart total is ₹{cart['total']}.")
         dish = re.search(r"\bd\d{4}\b", text)
-        amount = re.search(r"(?:make (?:it|that)|set|order|add|for|get me)\s+(-?\d+|one|two|three|four)\b", text)
-        number = amount[1] if amount else "1"
-        quantity = int({"one":"1","two":"2","three":"3","four":"4"}.get(number, number))
+        amount = requested_count(text)
+        quantity = 1 if amount is None else amount
+        browsing = browse_only(text)
         if text.startswith(("make it", "make that", "set ", "remove ", "do kar do")):
             if not text.startswith("remove"):
                 _, edit = await interpret(text, self.usage, edit=True)
+                if browsing:
+                    return self.answer("I left your cart unchanged.")
+                if not 1 <= quantity <= 100:
+                    return self.answer("Please specify one whole quantity from 1 to 100.")
                 requested = 2 if text.startswith("do kar do") else quantity
                 if edit and edit["quantity"] != requested:
                     return self.answer("How many would you like? Please give a number.")
@@ -180,7 +221,10 @@ class Turn:
                 quantity = 2
             elif not amount:
                 return self.answer("How many would you like?")
-            await self.run("update_cart_item", dish_id=key, quantity=quantity)
+            _, restrictions = parse(text)
+            rules = combine(state.get("rules", {}), restrictions)
+            await self.run("update_cart_item", dish_id=key, quantity=quantity, constraints=rules)
+            state["rules"] = rules
             return await self.preview()
 
         q, parsed = parse(text)
@@ -193,12 +237,14 @@ class Turn:
             if index >= len(choices):
                 return self.answer("Which dish would you like?")
             selected = choices[index]
-        if dish and add:
+        if dish and add and not browsing:
             selected = dish[0].upper()
         if not selected and not restaurant:
             model_q, extra = await interpret(text, self.usage)
             q = q or model_q
             parsed = combine(parsed, extra)
+        if not 1 <= quantity <= 100:
+            return self.answer("Please specify one whole quantity from 1 to 100.")
         rules = combine(state.get("rules", {}), parsed)
         state["rules"] = rules
         if not selected:
@@ -207,7 +253,7 @@ class Turn:
             filters = dict(rules, q=q)
             if "budget" in filters:
                 filters["max_price"] = filters.pop("budget")
-            if quantity > 1:
+            if quantity > 1 and not browsing:
                 budget = profile.get("budget", 500)
                 ceiling = min(budget, rules.get("budget", budget))
                 if ceiling < quantity:
@@ -220,7 +266,7 @@ class Turn:
             items = found["items"]
             state["choices"] = [d["id"] for d in items]
             if not items:
-                if quantity > 1:
+                if quantity > 1 and not browsing:
                     return self.answer(f"I found no match for {quantity} within your budget of ₹{ceiling}. "
                                        "Would you like fewer items or a different dish? "
                                        "Orders above ₹2,000 require a second confirmation.")
@@ -231,10 +277,15 @@ class Turn:
                         return self.answer(f"I can't add {q} because it conflicts with your "
                                            f"{allergen} allergy. Would you like a different dish?")
                 return self.answer("I can’t offer that within your restrictions. Would you like a different dish?")
-            if not add and not re.search(r"for (two|three|four|\d+)$", text):
+            if browsing or (not add and not re.search(r"for " + COUNT + r"$", text)):
                 options = "\n".join(f"{d['id']} · {d['name']} · ₹{d['price']} · {d['eta_minutes']} min"
                                     for d in items[:5])
-                return self.answer(f"{options}\nWhich would you like to add?")
+                note = ""
+                if quantity > 1:
+                    budget = profile.get("budget", 500)
+                    ceiling = min(budget, rules.get("budget", budget))
+                    note = f"Prices per portion. {quantity} portions must fit ₹{ceiling} in total.\n"
+                return self.answer(f"{note}{options}\nWhich would you like to add?")
             selected = items[0]["id"]
         await self.run("add_to_cart", dish_id=selected, quantity=quantity, constraints=rules)
         return await self.preview()

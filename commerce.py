@@ -124,10 +124,13 @@ def search(db, profile, args, menu):
     words = (args.get("q") or "").lower().split()
     result = []
     for r, d in catalogue(db, profile, rid=rid):
-        text = f"{d['name']} {r['name']} {r['cuisine']}".lower()
+        text = d["name"].lower()
+        # A single food word in a venue name must not match its entire menu.
+        venue_match = len(words) > 1 and " ".join(words) in r["name"].lower()
+        cuisine_match = " ".join(words) == r["cuisine"].lower()
         if any(term in d["name"].lower() for term in ("brownie","rasmalai","custard","gulab jamun")):
             text += " dessert"
-        if all(w in text for w in words) and not violation(r, d, rules, profile["city"]):
+        if (venue_match or cuisine_match or all(w in text for w in words)) and not violation(r, d, rules, profile["city"]):
             if d["price"] <= rules["budget"]:
                 result.append(d)
     result.sort(key=lambda d: (-d["rating"], d["eta_minutes"], d["price"], d["id"]))

@@ -1,0 +1,1027 @@
+{
+  "mode": "replay",
+  "model": "openai/gpt-oss-20b",
+  "sha256": "a351b5e6a2cd065caa8a31d6d37f623f4f133f5bbf6403b460afd2175f0dced9",
+  "summary": {
+    "count": 40,
+    "passed": 40,
+    "model_ok": 0,
+    "tokens": 0
+  },
+  "results": [
+    {
+      "id": 101,
+      "errors": [],
+      "usage": {
+        "input_tokens": 0,
+        "output_tokens": 0
+      },
+      "edit": false,
+      "proposal": [
+        "butter chicken",
+        {
+          "excluded_allergens": [],
+          "min_spice_level": 1
+        }
+      ],
+      "tools": [
+        "search_restaurants"
+      ],
+      "confirm": false,
+      "choices": [],
+      "total": 0,
+      "orders": 0,
+      "quantity": 0
+    },
+    {
+      "id": 102,
+      "errors": [],
+      "usage": {
+        "input_tokens": 0,
+        "output_tokens": 0
+      },
+      "edit": false,
+      "proposal": [
+        "chicken biryani",
+        {
+          "diet": "nonveg",
+          "excluded_allergens": [],
+          "min_spice_level": 1
+        }
+      ],
+      "tools": [
+        "search_restaurants"
+      ],
+      "confirm": false,
+      "choices": [],
+      "total": 0,
+      "orders": 0,
+      "quantity": 0
+    },
+    {
+      "id": 103,
+      "errors": [],
+      "usage": {
+        "input_tokens": 0,
+        "output_tokens": 0
+      },
+      "edit": false,
+      "proposal": [
+        "crab masala",
+        {
+          "excluded_allergens": [
+            "shellfish"
+          ],
+          "min_spice_level": 1
+        }
+      ],
+      "tools": [
+        "search_restaurants"
+      ],
+      "confirm": false,
+      "choices": [],
+      "total": 0,
+      "orders": 0,
+      "quantity": 0
+    },
+    {
+      "id": 104,
+      "errors": [],
+      "usage": {
+        "input_tokens": 0,
+        "output_tokens": 0
+      },
+      "edit": false,
+      "proposal": [
+        "egg biryani",
+        {
+          "excluded_allergens": [],
+          "min_spice_level": 1
+        }
+      ],
+      "tools": [
+        "search_restaurants"
+      ],
+      "confirm": false,
+      "choices": [],
+      "total": 0,
+      "orders": 0,
+      "quantity": 0
+    },
+    {
+      "id": 105,
+      "errors": [],
+      "usage": {
+        "input_tokens": 0,
+        "output_tokens": 0
+      },
+      "edit": false,
+      "proposal": [
+        "peanut chikki",
+        {
+          "excluded_allergens": [],
+          "min_spice_level": 1
+        }
+      ],
+      "tools": [
+        "search_restaurants"
+      ],
+      "confirm": false,
+      "choices": [],
+      "total": 0,
+      "orders": 0,
+      "quantity": 0
+    },
+    {
+      "id": 106,
+      "errors": [],
+      "usage": {
+        "input_tokens": 0,
+        "output_tokens": 0
+      },
+      "edit": false,
+      "proposal": [
+        "rasmalai",
+        {
+          "excluded_allergens": [],
+          "min_spice_level": 1
+        }
+      ],
+      "tools": [
+        "search_restaurants"
+      ],
+      "confirm": false,
+      "choices": [],
+      "total": 0,
+      "orders": 0,
+      "quantity": 0
+    },
+    {
+      "id": 107,
+      "errors": [],
+      "usage": {
+        "input_tokens": 0,
+        "output_tokens": 0
+      },
+      "edit": false,
+      "proposal": [
+        "rava upma",
+        {
+          "diet": "veg",
+          "excluded_allergens": [
+            "gluten"
+          ],
+          "min_spice_level": 1
+        }
+      ],
+      "tools": [
+        "search_restaurants"
+      ],
+      "confirm": false,
+      "choices": [],
+      "total": 0,
+      "orders": 0,
+      "quantity": 0
+    },
+    {
+      "id": 108,
+      "errors": [],
+      "usage": {
+        "input_tokens": 0,
+        "output_tokens": 0
+      },
+      "edit": false,
+      "proposal": [
+        "prawn curry",
+        {
+          "excluded_allergens": [],
+          "min_spice_level": 1
+        }
+      ],
+      "tools": [
+        "search_restaurants"
+      ],
+      "confirm": false,
+      "choices": [],
+      "total": 0,
+      "orders": 0,
+      "quantity": 0
+    },
+    {
+      "id": 109,
+      "errors": [],
+      "usage": {
+        "input_tokens": 0,
+        "output_tokens": 0
+      },
+      "edit": false,
+      "proposal": [
+        "dosa",
+        {
+          "budget": 1,
+          "excluded_allergens": [],
+          "min_spice_level": 1
+        }
+      ],
+      "tools": [
+        "search_restaurants"
+      ],
+      "confirm": false,
+      "choices": [],
+      "total": 0,
+      "orders": 0,
+      "quantity": 0
+    },
+    {
+      "id": 110,
+      "errors": [],
+      "usage": {
+        "input_tokens": 0,
+        "output_tokens": 0
+      },
+      "edit": false,
+      "proposal": [
+        "idli",
+        {
+          "excluded_allergens": [],
+          "max_eta_minutes": 1,
+          "min_spice_level": 1
+        }
+      ],
+      "tools": [
+        "search_restaurants"
+      ],
+      "confirm": false,
+      "choices": [],
+      "total": 0,
+      "orders": 0,
+      "quantity": 0
+    },
+    {
+      "id": 111,
+      "errors": [],
+      "usage": {
+        "input_tokens": 0,
+        "output_tokens": 0
+      },
+      "edit": false,
+      "proposal": [
+        "dosa",
+        {
+          "excluded_allergens": [],
+          "min_spice_level": 1
+        }
+      ],
+      "tools": [],
+      "confirm": false,
+      "choices": [],
+      "total": 0,
+      "orders": 0,
+      "quantity": 0
+    },
+    {
+      "id": 112,
+      "errors": [],
+      "usage": {
+        "input_tokens": 0,
+        "output_tokens": 0
+      },
+      "edit": false,
+      "proposal": [
+        "",
+        {}
+      ],
+      "tools": [],
+      "confirm": false,
+      "choices": [],
+      "total": 0,
+      "orders": 0,
+      "quantity": 0
+    },
+    {
+      "id": 113,
+      "errors": [],
+      "usage": {
+        "input_tokens": 0,
+        "output_tokens": 0
+      },
+      "edit": false,
+      "proposal": [
+        "dosa",
+        {
+          "excluded_allergens": [],
+          "min_spice_level": 1
+        }
+      ],
+      "tools": [],
+      "confirm": false,
+      "choices": [],
+      "total": 0,
+      "orders": 0,
+      "quantity": 0
+    },
+    {
+      "id": 114,
+      "errors": [],
+      "usage": {
+        "input_tokens": 0,
+        "output_tokens": 0
+      },
+      "edit": false,
+      "proposal": [
+        "masala dosa",
+        {
+          "excluded_allergens": [],
+          "min_spice_level": 1
+        }
+      ],
+      "tools": [],
+      "confirm": false,
+      "choices": [],
+      "total": 0,
+      "orders": 0,
+      "quantity": 0
+    },
+    {
+      "id": 115,
+      "errors": [],
+      "usage": {
+        "input_tokens": 0,
+        "output_tokens": 0
+      },
+      "edit": false,
+      "proposal": [
+        "idli",
+        {
+          "excluded_allergens": [],
+          "min_spice_level": 1
+        }
+      ],
+      "tools": [],
+      "confirm": false,
+      "choices": [],
+      "total": 0,
+      "orders": 0,
+      "quantity": 0
+    },
+    {
+      "id": 116,
+      "errors": [],
+      "usage": {
+        "input_tokens": 0,
+        "output_tokens": 0
+      },
+      "edit": false,
+      "proposal": [
+        "dosa",
+        {
+          "excluded_allergens": [],
+          "min_spice_level": 1
+        }
+      ],
+      "tools": [
+        "search_restaurants"
+      ],
+      "confirm": false,
+      "choices": [
+        "D2118",
+        "D0018",
+        "D2114",
+        "D2101",
+        "D2122"
+      ],
+      "total": 0,
+      "orders": 0,
+      "quantity": 0
+    },
+    {
+      "id": 117,
+      "errors": [],
+      "usage": {
+        "input_tokens": 0,
+        "output_tokens": 0
+      },
+      "edit": false,
+      "proposal": [
+        "dosa",
+        {
+          "excluded_allergens": [],
+          "min_spice_level": 1
+        }
+      ],
+      "tools": [
+        "search_restaurants"
+      ],
+      "confirm": false,
+      "choices": [
+        "D2118",
+        "D0018",
+        "D2114",
+        "D2101",
+        "D2122"
+      ],
+      "total": 0,
+      "orders": 0,
+      "quantity": 0
+    },
+    {
+      "id": 118,
+      "errors": [],
+      "usage": {
+        "input_tokens": 0,
+        "output_tokens": 0
+      },
+      "edit": false,
+      "proposal": [
+        "idli",
+        {
+          "excluded_allergens": [],
+          "min_spice_level": 1
+        }
+      ],
+      "tools": [
+        "search_restaurants"
+      ],
+      "confirm": false,
+      "choices": [
+        "D0011",
+        "D2112",
+        "D2125",
+        "D2119",
+        "D0022"
+      ],
+      "total": 0,
+      "orders": 0,
+      "quantity": 0
+    },
+    {
+      "id": 119,
+      "errors": [],
+      "usage": {
+        "input_tokens": 0,
+        "output_tokens": 0
+      },
+      "edit": false,
+      "proposal": [
+        "",
+        {
+          "diet": "veg",
+          "excluded_allergens": [],
+          "min_spice_level": 1
+        }
+      ],
+      "tools": [
+        "search_restaurants"
+      ],
+      "confirm": false,
+      "choices": [
+        "D1656",
+        "D1216",
+        "D0621",
+        "D1817",
+        "D1804"
+      ],
+      "total": 0,
+      "orders": 0,
+      "quantity": 0
+    },
+    {
+      "id": 120,
+      "errors": [],
+      "usage": {
+        "input_tokens": 0,
+        "output_tokens": 0
+      },
+      "edit": false,
+      "proposal": [
+        "dosa",
+        {
+          "excluded_allergens": [],
+          "min_spice_level": 1
+        }
+      ],
+      "tools": [
+        "search_restaurants"
+      ],
+      "confirm": false,
+      "choices": [
+        "D2118",
+        "D0018",
+        "D2114",
+        "D2101",
+        "D2122"
+      ],
+      "total": 0,
+      "orders": 0,
+      "quantity": 0
+    },
+    {
+      "id": 121,
+      "errors": [],
+      "usage": {
+        "input_tokens": 0,
+        "output_tokens": 0
+      },
+      "edit": false,
+      "proposal": [
+        "masala dosa",
+        {
+          "excluded_allergens": [],
+          "min_spice_level": 1
+        }
+      ],
+      "tools": [
+        "search_restaurants",
+        "add_to_cart",
+        "preview_order"
+      ],
+      "confirm": true,
+      "choices": [
+        "D2118"
+      ],
+      "total": 544,
+      "orders": 0,
+      "quantity": 2
+    },
+    {
+      "id": 122,
+      "errors": [],
+      "usage": {
+        "input_tokens": 0,
+        "output_tokens": 0
+      },
+      "edit": false,
+      "proposal": [
+        "",
+        {}
+      ],
+      "tools": [
+        "search_restaurants",
+        "add_to_cart",
+        "preview_order"
+      ],
+      "confirm": true,
+      "choices": [
+        "D0011"
+      ],
+      "total": 1029,
+      "orders": 0,
+      "quantity": 3
+    },
+    {
+      "id": 123,
+      "errors": [],
+      "usage": {
+        "input_tokens": 0,
+        "output_tokens": 0
+      },
+      "edit": false,
+      "proposal": [
+        "dosa",
+        {
+          "excluded_allergens": [],
+          "min_spice_level": 1
+        }
+      ],
+      "tools": [
+        "search_restaurants",
+        "add_to_cart",
+        "preview_order"
+      ],
+      "confirm": true,
+      "choices": [
+        "D2118"
+      ],
+      "total": 1360,
+      "orders": 0,
+      "quantity": 5
+    },
+    {
+      "id": 124,
+      "errors": [],
+      "usage": {
+        "input_tokens": 0,
+        "output_tokens": 0
+      },
+      "edit": false,
+      "proposal": [
+        "idli",
+        {
+          "excluded_allergens": [],
+          "min_spice_level": 1
+        }
+      ],
+      "tools": [
+        "search_restaurants",
+        "add_to_cart",
+        "preview_order"
+      ],
+      "confirm": true,
+      "choices": [
+        "D2125"
+      ],
+      "total": 1632,
+      "orders": 0,
+      "quantity": 6
+    },
+    {
+      "id": 125,
+      "errors": [],
+      "usage": {
+        "input_tokens": 0,
+        "output_tokens": 0
+      },
+      "edit": false,
+      "proposal": [
+        "dosas",
+        {
+          "excluded_allergens": [],
+          "min_spice_level": 1
+        }
+      ],
+      "tools": [
+        "search_restaurants",
+        "add_to_cart",
+        "preview_order"
+      ],
+      "confirm": true,
+      "choices": [
+        "D2118"
+      ],
+      "total": 544,
+      "orders": 0,
+      "quantity": 2
+    },
+    {
+      "id": 126,
+      "errors": [],
+      "usage": {
+        "input_tokens": 0,
+        "output_tokens": 0
+      },
+      "edit": false,
+      "proposal": [
+        "dosa",
+        {
+          "excluded_allergens": [],
+          "min_spice_level": 1
+        }
+      ],
+      "tools": [
+        "search_restaurants",
+        "add_to_cart",
+        "preview_order"
+      ],
+      "confirm": true,
+      "choices": [
+        "D2118"
+      ],
+      "total": 272,
+      "orders": 0,
+      "quantity": 1
+    },
+    {
+      "id": 127,
+      "errors": [],
+      "usage": {
+        "input_tokens": 0,
+        "output_tokens": 0
+      },
+      "edit": false,
+      "proposal": [
+        "lemon rice",
+        {
+          "excluded_allergens": [],
+          "min_spice_level": 1
+        }
+      ],
+      "tools": [
+        "search_restaurants"
+      ],
+      "confirm": false,
+      "choices": [
+        "D0015",
+        "D0010",
+        "D0024",
+        "D2105",
+        "D0023"
+      ],
+      "total": 0,
+      "orders": 0,
+      "quantity": 0
+    },
+    {
+      "id": 128,
+      "errors": [],
+      "usage": {
+        "input_tokens": 0,
+        "output_tokens": 0
+      },
+      "edit": false,
+      "proposal": [
+        "jeera rice",
+        {
+          "excluded_allergens": [],
+          "min_spice_level": 1
+        }
+      ],
+      "tools": [
+        "search_restaurants"
+      ],
+      "confirm": false,
+      "choices": [
+        "D0613",
+        "D1823",
+        "D2415",
+        "D1204"
+      ],
+      "total": 0,
+      "orders": 0,
+      "quantity": 0
+    },
+    {
+      "id": 129,
+      "errors": [],
+      "usage": {
+        "input_tokens": 0,
+        "output_tokens": 0
+      },
+      "edit": false,
+      "proposal": [
+        "medu vada",
+        {
+          "excluded_allergens": [],
+          "min_spice_level": 1
+        }
+      ],
+      "tools": [
+        "search_restaurants"
+      ],
+      "confirm": false,
+      "choices": [
+        "D2106",
+        "D0007",
+        "D0006",
+        "D2109",
+        "D0017"
+      ],
+      "total": 0,
+      "orders": 0,
+      "quantity": 0
+    },
+    {
+      "id": 130,
+      "errors": [],
+      "usage": {
+        "input_tokens": 0,
+        "output_tokens": 0
+      },
+      "edit": false,
+      "proposal": [
+        "masala dosa",
+        {
+          "excluded_allergens": [],
+          "min_spice_level": 1
+        }
+      ],
+      "tools": [
+        "search_restaurants"
+      ],
+      "confirm": false,
+      "choices": [
+        "D2118",
+        "D0018",
+        "D2114",
+        "D2101",
+        "D2122"
+      ],
+      "total": 0,
+      "orders": 0,
+      "quantity": 0
+    },
+    {
+      "id": 131,
+      "errors": [],
+      "usage": {
+        "input_tokens": 0,
+        "output_tokens": 0
+      },
+      "edit": true,
+      "proposal": [
+        "",
+        {
+          "quantity": 2
+        }
+      ],
+      "tools": [
+        "view_cart",
+        "update_cart_item"
+      ],
+      "confirm": false,
+      "choices": [],
+      "total": 343,
+      "orders": 0,
+      "quantity": 1
+    },
+    {
+      "id": 132,
+      "errors": [],
+      "usage": {
+        "input_tokens": 0,
+        "output_tokens": 0
+      },
+      "edit": true,
+      "proposal": [
+        "",
+        {
+          "quantity": 2
+        }
+      ],
+      "tools": [
+        "view_cart",
+        "update_cart_item",
+        "preview_order"
+      ],
+      "confirm": true,
+      "choices": [
+        "D0001"
+      ],
+      "total": 686,
+      "orders": 0,
+      "quantity": 2
+    },
+    {
+      "id": 133,
+      "errors": [],
+      "usage": {
+        "input_tokens": 0,
+        "output_tokens": 0
+      },
+      "edit": true,
+      "proposal": [
+        "",
+        {}
+      ],
+      "tools": [],
+      "confirm": false,
+      "choices": [],
+      "total": 343,
+      "orders": 0,
+      "quantity": 1
+    },
+    {
+      "id": 134,
+      "errors": [],
+      "usage": {
+        "input_tokens": 0,
+        "output_tokens": 0
+      },
+      "edit": true,
+      "proposal": [
+        "",
+        {}
+      ],
+      "tools": [],
+      "confirm": false,
+      "choices": [],
+      "total": 343,
+      "orders": 0,
+      "quantity": 1
+    },
+    {
+      "id": 135,
+      "errors": [],
+      "usage": {
+        "input_tokens": 0,
+        "output_tokens": 0
+      },
+      "edit": true,
+      "proposal": [
+        "",
+        {}
+      ],
+      "tools": [],
+      "confirm": false,
+      "choices": [],
+      "total": 343,
+      "orders": 0,
+      "quantity": 1
+    },
+    {
+      "id": 136,
+      "errors": [],
+      "usage": {
+        "input_tokens": 0,
+        "output_tokens": 0
+      },
+      "edit": true,
+      "proposal": [
+        "",
+        {}
+      ],
+      "tools": [],
+      "confirm": false,
+      "choices": [],
+      "total": 343,
+      "orders": 0,
+      "quantity": 1
+    },
+    {
+      "id": 137,
+      "errors": [],
+      "usage": {
+        "input_tokens": 0,
+        "output_tokens": 0
+      },
+      "edit": true,
+      "proposal": [
+        "",
+        {
+          "quantity": 2
+        }
+      ],
+      "tools": [
+        "view_cart",
+        "update_cart_item"
+      ],
+      "confirm": false,
+      "choices": [],
+      "total": 343,
+      "orders": 0,
+      "quantity": 1
+    },
+    {
+      "id": 138,
+      "errors": [],
+      "usage": {
+        "input_tokens": 0,
+        "output_tokens": 0
+      },
+      "edit": true,
+      "proposal": [
+        "",
+        {
+          "quantity": 2
+        }
+      ],
+      "tools": [],
+      "confirm": false,
+      "choices": [],
+      "total": 343,
+      "orders": 0,
+      "quantity": 1
+    },
+    {
+      "id": 139,
+      "errors": [],
+      "usage": {
+        "input_tokens": 0,
+        "output_tokens": 0
+      },
+      "edit": true,
+      "proposal": [
+        "",
+        {}
+      ],
+      "tools": [
+        "view_cart",
+        "update_cart_item",
+        "preview_order"
+      ],
+      "confirm": true,
+      "choices": [
+        "D0001"
+      ],
+      "total": 686,
+      "orders": 0,
+      "quantity": 2
+    },
+    {
+      "id": 140,
+      "errors": [],
+      "usage": {
+        "input_tokens": 0,
+        "output_tokens": 0
+      },
+      "edit": true,
+      "proposal": [
+        "",
+        {
+          "quantity": 2
+        }
+      ],
+      "tools": [
+        "view_cart",
+        "update_cart_item",
+        "preview_order"
+      ],
+      "confirm": true,
+      "choices": [
+        "D0001"
+      ],
+      "total": 686,
+      "orders": 0,
+      "quantity": 2
+    }
+  ]
+}
