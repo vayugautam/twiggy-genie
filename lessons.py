@@ -33,14 +33,17 @@ class MemoryAgent:
         return self.path.read_text(encoding="utf8") if self.path.exists() else ""
 
     def priority(self):
-        return {int(n) for n in re.findall(r"^- case (\d+) /", self.read(), re.M)}
+        return {int(n) for ids in re.findall(r"^- cases? ([\d, ]+) /", self.read(), re.M)
+                for n in ids.split(",") if n.strip()}
 
     def remember(self, case, errors):
         if case not in ("chat", "suite") and not isinstance(case, int):
             raise ValueError("Expected a numeric case id")
         with _lock:
             old = self.read()
-            entries = [f"- case {case} / {code} — {LESSONS[code]}" for code in sorted(errors)]
+            recorded = {code for ids, code in re.findall(r"^- cases? ([\d, ]+) / (\w+)", old, re.M)
+                        if str(case) in ids.replace(" ", "").split(",")}
+            entries = [f"- case {case} / {code} — {LESSONS[code]}" for code in sorted(set(errors)-recorded)]
             new = [entry for entry in entries if entry not in old]
             if new:
                 with self.path.open("a", encoding="utf8") as f:

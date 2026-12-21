@@ -17,6 +17,10 @@ def test_memory_is_deduplicated_and_reloaded(tmp_path):
         MemoryAgent(path).remember(17, {"budget"})
     assert MemoryAgent(path).priority() == {17}
     assert path.read_text(encoding="utf8").count("case 17") == 1
+    path.write_text("- cases 11, 18, 25 / model — Require Groq usage.\n", encoding="utf8")
+    MemoryAgent(path).remember(18, {"model"})
+    assert MemoryAgent(path).priority() == {11, 18, 25}
+    assert len(path.read_text(encoding="utf8").splitlines()) == 1
     with pytest.raises(ValueError):
         MemoryAgent(path).remember("raw customer text", {"diet"})
 

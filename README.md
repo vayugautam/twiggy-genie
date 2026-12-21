@@ -44,6 +44,10 @@ Publish the code without the ZIP, .env or database. Create a Render Blueprint fr
 
 ## Verification
 
+For a live run use `python -m evals.run --live`. This creates new simulator accounts on the hosted service, sends synthetic search and quantity requests through Groq, and places and cancels one simulated checkout. It uses the deployed Groq quota. Allow about six minutes. The runner spaces requests eight seconds apart and retries HTTP 429 model failures at most twice with fresh accounts. Per-case latency includes retries and excludes deliberate spacing. Billing data is unavailable.
+
+See [initial live results](evals/live-before.json) and [live rerun](evals/live.json). A live pass requires input and output token counts, successful model interpretation, and passing commerce checks. Safe refusals and clarification can pass. The separate checkout sequence keeps consent decisions in code. The local command below never calls Groq.
+
 Run `python -m evals.run` from the repo root with the virtual environment active. This runs pytest, replays 40 supplied intents against isolated SQLite with real MCP, then checks high-value checkout, cross-user isolation, replay and cancellation. Use `--limit 25` for a subset. Check evals/results.json and MISTAKES.md. The exit status is nonzero if verification or any case fails.
 
 Run `python smoke.py https://twiggy-genie-02ql.onrender.com` for the hosted check. It creates a temporary account and one simulated order that it cancels.

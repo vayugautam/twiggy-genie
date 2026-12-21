@@ -160,6 +160,7 @@ class OrchestratorAgent:
                 started = last_call = perf_counter()
                 answer = {}
                 retries = []
+                evidence = {}
                 try:
                     answer, cart, orders, profile = worker.run(case)
                     while live and answer["usage"].get("model_status") == 429 and len(retries) < 2:
@@ -169,6 +170,9 @@ class OrchestratorAgent:
                         answer, cart, orders, profile = worker.run(case)
                     errors = judge.review(case, answer, cart, orders, profile)
                     if live:
+                        evidence = dict(cart_count=len(cart["items"]), total=cart["total"],
+                                        orders=len(orders), preview=answer["confirm"],
+                                        returned_items=len((answer.get("data") or {}).get("items", [])))
                         usage = answer.get("usage", {})
                         if not judge.model_ok(usage):
                             errors.add("model")
@@ -177,7 +181,7 @@ class OrchestratorAgent:
                     print(case["id"], type(exc).__name__)
                     errors = {"tool_error"}
                 results.append(dict(id=case["id"], errors=sorted(errors),
-                                    **({"retries":retries} if live else {}),
+                                    **({"retries":retries, "state":evidence} if live else {}),
                                     tools=[t["tool"] for t in answer.get("trace", [])],
                                     usage=answer.get("usage", {}),
                                     ms=round(1000*(perf_counter()-started))))

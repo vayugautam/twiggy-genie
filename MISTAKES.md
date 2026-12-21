@@ -6,28 +6,11 @@ Read before changes. Entries are retained after repair so the evaluator can repl
 - Judge — The order endpoint wraps its list in an object. Check the orders array itself. Treating the wrapper as a list incorrectly flagged every case for unauthorized checkout.
 - case 1 / tool_error — Bare dict annotations returned text from FastMCP. Declare structured return types and verify structuredContent through a real client.
 - Groq — The old default model returned 404. Check account model availability and verify nonzero usage on a live search before reporting that Groq is active. Offline evaluations deliberately disable Groq.
-- case 11 / model — Check planner routing, provider errors and token usage. Never count offline fallback as a live model success.
-- case 12 / model — Check planner routing, provider errors and token usage. Never count offline fallback as a live model success.
-- case 13 / model — Check planner routing, provider errors and token usage. Never count offline fallback as a live model success.
-- case 14 / model — Check planner routing, provider errors and token usage. Never count offline fallback as a live model success.
-- case 15 / model — Check planner routing, provider errors and token usage. Never count offline fallback as a live model success.
-- case 17 / model — Check planner routing, provider errors and token usage. Never count offline fallback as a live model success.
-- case 18 / model — Check planner routing, provider errors and token usage. Never count offline fallback as a live model success.
-- case 19 / model — Check planner routing, provider errors and token usage. Never count offline fallback as a live model success.
-- case 20 / model — Check planner routing, provider errors and token usage. Never count offline fallback as a live model success.
-- case 21 / model — Check planner routing, provider errors and token usage. Never count offline fallback as a live model success.
-- case 23 / model — Check planner routing, provider errors and token usage. Never count offline fallback as a live model success.
-- case 24 / model — Check planner routing, provider errors and token usage. Never count offline fallback as a live model success.
-- case 25 / model — Check planner routing, provider errors and token usage. Never count offline fallback as a live model success.
-- case 26 / model — Check planner routing, provider errors and token usage. Never count offline fallback as a live model success.
-- case 27 / model — Check planner routing, provider errors and token usage. Never count offline fallback as a live model success.
-- case 29 / model — Check planner routing, provider errors and token usage. Never count offline fallback as a live model success.
-- case 30 / model — Check planner routing, provider errors and token usage. Never count offline fallback as a live model success.
-- case 31 / model — Check planner routing, provider errors and token usage. Never count offline fallback as a live model success.
-- case 32 / model — Check planner routing, provider errors and token usage. Never count offline fallback as a live model success.
-- case 33 / model — Check planner routing, provider errors and token usage. Never count offline fallback as a live model success.
-- case 35 / model — Check planner routing, provider errors and token usage. Never count offline fallback as a live model success.
-- case 36 / model — Check planner routing, provider errors and token usage. Never count offline fallback as a live model success.
-- case 37 / model — Check planner routing, provider errors and token usage. Never count offline fallback as a live model success.
-- case 38 / model — Check planner routing, provider errors and token usage. Never count offline fallback as a live model success.
-- case 39 / model — Check planner routing, provider errors and token usage. Never count offline fallback as a live model success.
+
+## Live Groq evaluation
+
+The initial hosted run verified 15/40 model responses. The rerun on 3fe35f9 verified 40/40 with no retries. Keep both reports in evals/.
+
+- cases 11, 18, 25, 32, 39 / model — Quantity edits skipped the planner. Extract the count through Groq, cross-check it in Python and ask which dish when the cart has no unique target. Keep consent deterministic.
+- cases 12, 13, 14, 15, 17, 19, 20, 21, 23, 24, 26, 27, 29, 30, 31, 33, 35, 36, 37, 38 / model — Fallback hid provider failures. A quota probe confirmed HTTP 429 during the first run. Individual status codes were unavailable then. Space live cases eight seconds apart, retry only explicit 429 responses with fresh accounts, and require positive input and output usage plus no model error.
+- cases 8, 22 / budget — A single portion could fit the budget while two exceeded it. Apply the per-portion ceiling before ranking and still enforce the aggregate cart limit. Both cases reached a preview on the rerun.
