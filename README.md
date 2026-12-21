@@ -1,4 +1,23 @@
-# Twiggy Commerce · Day 1
+# Twiggy Genie
+
+[Try the simulator](https://twiggy-genie-02ql.onrender.com/) · [API explorer](https://twiggy-genie-02ql.onrender.com/docs) · [Architecture](ARCHITECTURE.md) · [Evaluation report](evals/results.json)
+
+Select **Try a 30-minute demo** and save or close preferences. Try “Spicy under ₹300”, choose a dish, then say “make it two”. Check the total before confirming. Orders, delivery and cancellation are simulated. Voice input and playback depend on browser support.
+
+## Connect an MCP client
+
+Use Streamable HTTP at `https://twiggy-genie-02ql.onrender.com/mcp` with an Authorization bearer header. Get a temporary token in PowerShell.
+
+~~~powershell
+$base = 'https://twiggy-genie-02ql.onrender.com'
+$session = Invoke-RestMethod -Method Post -Uri "$base/api/eval/token" -ContentType 'application/json' -Body '{"city":"Bengaluru","diet":"veg","allergens":["peanut"]}'
+$headers = @{Authorization = "Bearer $($session.token)"}
+Invoke-RestMethod -Headers $headers -Uri "$base/api/cart"
+~~~
+
+Supply the value of `$headers.Authorization` privately in your client. Discover tools, call get_menu for R001, add_to_cart with D0001 and preview_order. Obtain explicit approval before calling place_order with the returned confirmation_id. If extra_confirmation_required is true, obtain a second approval and use the new ID. External clients are responsible for collecting consent. Genie tracks its own confirmation state.
+
+## Local development
 
 Use Python 3.14. Keep the original 1797832421911-twiggy_genie_v1.zip in the project root or set TWIGGY_ZIP. The archive is excluded from Git because redistribution terms are unclear.
 
@@ -23,4 +42,14 @@ Set DATABASE_URL locally to the Neon PostgreSQL connection string with SSL enabl
 
 Publish the code without the ZIP, .env or database. Create a Render Blueprint from render.yaml with the same DATABASE_URL. Verify /health and repeat the evaluator flow. Use one worker for initial setup.
 
-This prototype creates tables directly. Schema migrations, evaluator account cleanup and rate limiting remain outstanding. The evaluator request format is provisional. Restaurant search matches name or cuisine within one city. Menu reads filter profile diet and declared allergens, with optional q and max_price. No checkout or AI features yet.
+## Verification
+
+Run `python -m evals.run` from the repo root with the virtual environment active. This runs pytest, replays 40 supplied intents against isolated SQLite with real MCP, then checks high-value checkout, cross-user isolation, replay and cancellation. Use `--limit 25` for a subset. Check evals/results.json and MISTAKES.md. The exit status is nonzero if verification or any case fails.
+
+Run `python smoke.py https://twiggy-genie-02ql.onrender.com` for the hosted check. It creates a temporary account and one simulated order that it cancels.
+
+The default planner uses rules. Set GROQ_API_KEY to enable optional model-assisted search interpretation. This sends chat search text to Groq. The offline evaluator always disables it. Store secrets in your local .env or Render environment.
+
+## Limits
+
+The demo uses one server process. Conversation state expires on restart. The persistent database holds accounts, profiles, carts and order history. Free hosting may need time to wake up. Tables are created on startup. Versioned migrations, rate limiting and automatic cleanup of expired evaluator accounts remain future work. Menu flags come from the dataset and cannot establish real-world allergy safety.
