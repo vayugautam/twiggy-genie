@@ -2,6 +2,7 @@
 import asyncio
 import hashlib
 import json
+import logging
 import os
 import re
 from collections import OrderedDict
@@ -10,6 +11,7 @@ from time import perf_counter
 from commerce import Constraints, combine
 from mcp_tools import connect, endpoint, lifespan
 
+logger = logging.getLogger(__name__)
 _sessions = OrderedDict()
 _locks = [asyncio.Lock() for _ in range(64)]
 
@@ -118,6 +120,8 @@ async def interpret(message, usage, *, edit=False):
     except (GroqError, ValueError, TypeError, KeyError, AttributeError, IndexError) as exc:
         usage["model_failed"] = True
         usage["model_status"] = getattr(exc, "status_code", None)
+        logger.warning("Genie planner failed: %s (status=%s)",
+                       type(exc).__name__, usage["model_status"])
         return "", {}
 
 
@@ -138,11 +142,16 @@ class Turn:
             raise Blocked("TOOL_UNAVAILABLE")
         start = perf_counter()
         result = await self.session.call_tool(tool, kwargs)
-        self.data = result.structuredContent or {"error": "TOOL_FAILED"}
+        self.data = result.structuredContent or {
+            "error": next((item.text for item in (result.content or [])
+                           if getattr(item, "text", None)), "TOOL_FAILED")
+        }
         ok = not result.isError and "error" not in self.data
         self.trace.append(dict(tool=tool, ms=round((perf_counter()-start)*1000), ok=ok))
         if not ok:
-            raise Blocked(self.data.get("error", "TOOL_FAILED"))
+            error = str(self.data.get("error", "TOOL_FAILED"))
+            logger.warning("Genie tool %s failed: %s", tool, error)
+            raise Blocked(error)
         return self.data
 
     def answer(self, reply, confirm=False):
@@ -253,7 +262,17 @@ class Turn:
         state["rules"] = rules
         if not selected:
             if not q and not restaurant and combine(parsed) == combine({}):
-                return self.answer("What cuisine, dish or budget do you have in mind?")
+                if self.usage.get("model_failed"):
+                    status = self.usage.get("model_status")
+                    detail = f" (status {status})" if status else ""
+                    return self.answer(
+                        "I couldn't interpret that request just now" + detail +
+                        ". Which dish or cuisine should I search for? You can also give me a budget."
+                    )
+                return self.answer(
+                    "Which dish or cuisine should I search for? You can also give me a budget "
+                    "or dietary preference."
+                )
             filters = dict(rules, q=q)
             if "budget" in filters:
                 filters["max_price"] = filters.pop("budget")
@@ -280,7 +299,21 @@ class Turn:
                     if ingredient in q and allergen in allergies:
                         return self.answer(f"I can't add {q} because it conflicts with your "
                                            f"{allergen} allergy. Would you like a different dish?")
-                return self.answer("I can’t offer that within your restrictions. Would you like a different dish?")
+                terms = []
+                if "budget" in rules:
+                    terms.append(f"₹{rules['budget']} budget")
+                if "max_eta_minutes" in rules:
+                    terms.append(f"{rules['max_eta_minutes']}-minute delivery limit")
+                if rules.get("diet"):
+                    terms.append(f"{rules['diet']} preference")
+                if rules.get("excluded_allergens"):
+                    terms.append("allergen restrictions")
+                reason = " with your " + ", ".join(terms) if terms else ""
+                item = q or "that request"
+                return self.answer(
+                    f"I couldn't find {item}{reason} in {profile.get('city', 'your city')}. "
+                    "Would you like to try a different dish, relax a filter, or give me a budget?"
+                )
             if browsing or (not add and not re.search(r"for " + COUNT + r"$", text)):
                 options = "\n".join(f"{d['id']} · {d['name']} · ₹{d['price']} · {d['eta_minutes']} min"
                                     for d in items[:5])
@@ -304,11 +337,18 @@ async def respond(message: str, token: str, uid: str, profile=None) -> dict:
             try:
                 response = await turn.act(message.strip().casefold().rstrip(".!"), profile or {})
             except Blocked as exc:
+                error = str(exc)
                 response = turn.answer({
                     "BUDGET_EXCEEDED": "That exceeds your budget. Would you like fewer items or a cheaper dish? Orders above ₹2,000 require a second confirmation.",
                     "ALLERGEN_CONFLICT": "I can’t add that because of an allergen. Try another dish?",
                     "DIET_VIOLATION": "That conflicts with your diet. Would you like another option?",
-                }.get(str(exc), f"Request blocked ({exc}). Please review your cart."))
+                    "MULTIPLE_RESTAURANTS": "Your bag already has dishes from another restaurant. Clear your bag before adding from a different restaurant.",
+                    "CART_RESTAURANT_MISMATCH": "Your bag is from a different restaurant. Clear your bag to browse this restaurant, or choose from the restaurant already in your bag.",
+                    "RESTAURANT_CLOSED": "That restaurant is closed and can't accept this order. Would you like to choose another restaurant?",
+                    "EMPTY_CART": "Your bag is empty. Which dish would you like to add?",
+                    "ITEM_NOT_FOUND": "I couldn't find that dish in your bag. Which dish would you like to change?",
+                    "TOOL_UNAVAILABLE": "The ordering tools are temporarily unavailable. Please try again; check your bag before retrying.",
+                }.get(error, f"The ordering request failed ({error}). Please review your bag and try a different dish or restaurant."))
         _sessions[key] = state
         while len(_sessions) > 2048:
             _sessions.popitem(last=False)

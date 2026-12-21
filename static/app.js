@@ -43,6 +43,8 @@ async function api(path, body, method, onEvent, signal){
   if(!res.ok){
     const err=(await res.json().catch(()=>({}))).detail;
     if(res.status===401 && sessionStorage[tokenKey]) logout();
+    if(err==="MULTIPLE_RESTAURANTS"||err==="CART_RESTAURANT_MISMATCH")
+      throw Error("Your bag is from a different restaurant. Clear your bag before switching restaurants.");
     throw Error(Array.isArray(err)?err.map(i=>i.msg).join(", "):err?.message||err?.error||err||res.statusText);
   }
   if(!onEvent||!res.headers.get("content-type")?.includes("text/event-stream"))
@@ -78,6 +80,12 @@ function modal(title){
   return panel;
 }
 $("modal").onclose=()=>tracking?.abort();
+$("modal").addEventListener("click",event=>{
+  if(event.target!==$("modal"))return;
+  const bounds=$("modal").getBoundingClientRect();
+  if(event.clientX<bounds.left||event.clientX>bounds.right||
+     event.clientY<bounds.top||event.clientY>bounds.bottom)$("modal").close();
+});
 $("close").onclick=()=>$("modal").close();
 $("cartOpen").onclick=()=>$("bag").classList.toggle("open");
 $("bagClose").onclick=()=>$("bag").classList.remove("open");
@@ -121,7 +129,7 @@ function preferences(){
     label.append(el);form.append(label);
   }
   field("city","City",["Bengaluru","Mumbai","Delhi","Hyderabad","Chennai","Pune"]);
-  field("address","Delivery address (optional)");
+  field("address","Delivery address (optional; blank uses city-level simulated delivery)");
   field("diet","Diet",["veg","jain","eggetarian","nonveg"]);
   field("budget","Budget in ₹");
   const box=node("fieldset");
@@ -183,7 +191,10 @@ async function refresh(){
 function preview(order){
   const panel=modal(order.extra_confirmation_required?"Confirm high-value order":"Review your order");
   summary(panel,order);
-  panel.append(node("p",profile.address||profile.city),button("Confirm ₹"+order.total,async()=>{
+  const delivery=profile.address
+    ? "Delivery address · "+profile.address
+    : "City-level simulated delivery · "+profile.city+" (no street address set)";
+  panel.append(node("p",delivery),button("Confirm ₹"+order.total,async()=>{
     const result=await api("orders/place",{confirmation_id:order.confirmation_id});
     if(result.confirmation_id&&!result.order_id)return preview(result);
     await refresh();await track(result.order_id);
@@ -191,7 +202,15 @@ function preview(order){
 }
 async function menus(){
   const panel=modal("Menus in "+profile.city);
-  const places=await api("restaurants");
+  const [allPlaces,cart]=await Promise.all([api("restaurants"),api("cart")]);
+  const cartRestaurant=cart.items[0]?.restaurant_id;
+  const places=cartRestaurant
+    ? allPlaces.filter(place=>place.id===cartRestaurant)
+    : allPlaces;
+  if(cartRestaurant){
+    const name=cart.items[0].restaurant_name||"this restaurant";
+    panel.append(node("p",`Your bag is from ${name}. Clear your bag to browse other restaurants.`));
+  }
   if(!places.length)panel.append("No open restaurants.");
   for(const place of places){
     const x=node("div",null,"item");

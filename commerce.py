@@ -208,6 +208,15 @@ def transact(uid, name, args):
         if not profile:
             raise HTTPException(401, "INVALID_USER")
         if name in ("search_restaurants", "get_menu"):
+            state = db.scalar(select(carts.c.state).where(carts.c.uid == uid))
+            if state and state["lines"]:
+                restaurant_id = db.scalar(
+                    select(dishes.c.restaurant_id)
+                    .where(dishes.c.id.in_(state["lines"]))
+                    .limit(1)
+                )
+                if name == "get_menu" and args["restaurant_id"] != restaurant_id:
+                    raise HTTPException(409, "CART_RESTAURANT_MISMATCH")
             return search(db, profile, args, name == "get_menu")
         if name in ("list_orders", "track_order", "cancel_order"):
             return history(db, uid, name, args)

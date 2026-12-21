@@ -53,8 +53,10 @@ summary{cursor:pointer;color:#715c47}
 #bagOpen,#bagClose,#cartOpen{display:none}
 #contents p{font-size:15px}
 dialog{width:min(94%,480px);color:inherit;max-height:85dvh}
+dialog[open]{display:flex;flex-direction:column;overflow:hidden}
 dialog::backdrop{background:#26190466}
-#panel{margin-top:14px}
+.modal-header{position:sticky;top:0;z-index:1;flex:none;padding-bottom:12px;background:white}
+#panel{flex:1;min-height:0;overflow-y:auto;margin-top:2px;overscroll-behavior:contain}
 #panel form{display:grid;gap:8px}
 fieldset{border:1px solid var(--line);border-radius:14px}
 fieldset label{display:inline-block;margin:5px}

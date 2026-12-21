@@ -23,6 +23,10 @@ async def execute(ctx, name, args):
     args = {k: (v.model_dump(exclude_none=True) if isinstance(v, BaseModel) else v)
             for k, v in args.items() if k != "ctx" and v is not None}
     try:
+        if name == "search_restaurants":
+            cart = await run_in_threadpool(commerce.call, uid, "view_cart", {})
+            if cart["items"]:
+                args["restaurant_id"] = cart["items"][0]["restaurant_id"]
         return await run_in_threadpool(commerce.call, uid, name, args)
     except HTTPException as exc:
         return {"error": exc.detail}

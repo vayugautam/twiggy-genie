@@ -49,6 +49,27 @@ def test_dish_name_does_not_match_restaurant_name(act):
     assert act("search_restaurants", q="Dosa Junction 7")["items"]
 
 
+def test_search_stays_with_cart_restaurant(act):
+    import asyncio
+    from types import SimpleNamespace
+
+    import mcp_tools
+
+    act("add_to_cart", dish_id="D0001")
+    with database.engine.connect() as conn:
+        current = conn.scalar(select(database.dishes.c.restaurant_id)
+                              .where(database.dishes.c.id == "D0001"))
+        other = conn.scalar(select(database.restaurants.c.id)
+                            .where(database.restaurants.c.id != current).limit(1))
+
+    ctx = SimpleNamespace(request_context=SimpleNamespace(
+        request=SimpleNamespace(scope={"twiggy_uid": "a"})))
+    matches = asyncio.run(mcp_tools.execute(ctx, "search_restaurants", {"limit": 100}))["items"]
+    assert matches and all(item["restaurant_id"] == current for item in matches)
+    with pytest.raises(HTTPException, match="CART_RESTAURANT_MISMATCH"):
+        act("get_menu", restaurant_id=other)
+
+
 def test_confirmations(act):
     act("add_to_cart", dish_id="D0001")
     old = act("preview_order")["confirmation_id"]

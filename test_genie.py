@@ -53,6 +53,10 @@ def test_real_mcp_consent(tmp_path, monkeypatch):
         def say(text):
             return client.post("/api/chat", json={"message":text}).json()
 
+        clarification = say("something")
+        assert not clarification["trace"]
+        assert "dish or cuisine" in clarification["reply"]
+        assert "budget" in clarification["reply"]
         assert not say("yes")["trace"]
         assert "empty" in say("make it two")["reply"]
         assert "budget" in say("order 100 paneer")["reply"]
@@ -128,4 +132,32 @@ def test_quantity_schema_retry_is_read_only(monkeypatch):
     assert edit == {"quantity": -2}
     assert len(calls) == 2 and "tools" not in calls[1]
     assert usage == {"tool_retry": True, "input_tokens": 42, "output_tokens": 5}
+
+
+def test_planner_failure_is_logged(monkeypatch, caplog):
+    import asyncio
+    import groq
+    import httpx
+    from genie import interpret
+
+    class FailedClient:
+        async def __aenter__(self):
+            from types import SimpleNamespace
+            return SimpleNamespace(chat=SimpleNamespace(completions=self))
+
+        async def __aexit__(self, *args):
+            pass
+
+        async def create(self, **kwargs):
+            response = httpx.Response(400, request=httpx.Request("POST", "https://example.org"))
+            raise groq.BadRequestError("planner unavailable", response=response, body=None)
+
+    monkeypatch.setenv("GROQ_API_KEY", "test")
+    monkeypatch.setattr(groq, "AsyncGroq", lambda **kwargs: FailedClient())
+    usage = {}
+    _, parsed = asyncio.run(interpret("something", usage))
+
+    assert parsed == {}
+    assert usage["model_failed"] and usage["model_status"] == 400
+    assert "Genie planner failed" in caplog.text
 
