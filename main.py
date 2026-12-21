@@ -24,8 +24,11 @@ passwords = PasswordHash.recommended()
 @asynccontextmanager
 async def lifespan(app):
     initialize()
-    yield
-    engine.dispose()
+    try:
+        async with genie.lifespan(app):
+            yield
+    finally:
+        engine.dispose()
 
 
 app = FastAPI(title="Twiggy Commerce", lifespan=lifespan)
@@ -37,6 +40,8 @@ class Preferences(BaseModel):
     model_config = ConfigDict(extra="forbid")
     city: City = "Bengaluru"
     address: str | None = Field(None, max_length=500)
+    lat: float | None = Field(None, ge=-90, le=90)
+    lng: float | None = Field(None, ge=-180, le=180)
     diet: Diet = "veg"
     allergens: list[Literal["peanut", "tree_nut", "egg", "dairy", "gluten", "soy", "shellfish"]] = []
     budget: int = Field(500, gt=0)
@@ -165,3 +170,21 @@ def menu(rid: str, q: str = "", max_price: int | None = None, user=Depends(curre
                 and not set(p["allergens"]).intersection(d["allergens"])
                 and (max_price is None or d["price"] <= max_price)
                 and q.casefold() in d["name"].casefold()]
+
+
+# Route modules use the authentication dependency defined above.
+from fastapi.responses import FileResponse
+from fastapi.staticfiles import StaticFiles
+import commerce
+import genie
+import pipeline
+
+app.include_router(commerce.router)
+app.include_router(pipeline.router)
+app.add_route("/mcp", genie.endpoint, methods=["POST", "GET", "DELETE"])
+app.mount("/static", StaticFiles(directory="static", check_dir=False))
+
+
+@app.get("/", include_in_schema=False)
+def home():
+    return FileResponse("static/index.html")

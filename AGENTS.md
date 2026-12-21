@@ -1,0 +1,1 @@
+Read MISTAKES.md before modifying this project. Preserve existing regression tests. For every repaired defect add a focused check, then run python -m evals.run. Inspect evals/results.json for failed checks before reporting success. Never put tokens, personal data or raw conversations in memory.

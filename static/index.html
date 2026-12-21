@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Twiggy Genie · Food assistant</title>
+<link rel="stylesheet" href="/static/style.css">
+<script defer src="/static/app.js"></script>
+</head>
+<body>
+<header><strong><span class="spark">✦</span> Twiggy <em>Genie</em></strong><nav hidden id="nav">
+<button id="city"></button><button id="orders">Orders</button><button id="cartOpen">Bag</button>
+</nav></header>
+<main id="welcome">
+<section>
+<img src="/static/bowl.svg" width="310" alt="A smiling bowl of noodles">
+<h1>Good food.<br><i>Just ask.</i></h1>
+<p>Tell Genie what you're craving, how much you want to spend and what to leave out.</p>
+</section>
+<form id="login" class="card">
+<h2 id="title">Welcome back</h2>
+<label>Email<input type="email" name="email" autocomplete="email" required></label>
+<label>Password<input type="password" name="password" minlength="8" maxlength="128" autocomplete="current-password" placeholder="At least 8 characters" required></label>
+<button class="primary" id="authButton">Sign in →</button>
+<button type="button" id="switchAuth">Create an account</button>
+<hr>
+<button type="button" id="guest" class="outline">Try a 30-minute demo</button>
+<small>Orders are simulated. No payment needed.</small>
+</form>
+</main>
+<main hidden id="workspace">
+<section class="conversation">
+<div id="feed" aria-live="polite">
+<section id="intro">
+<img src="/static/bowl.svg" width="190" alt="">
+<h1>What's cooking<i>?</i></h1><p>Tell me your cravings or explore a menu.</p>
+<div id="suggest"></div>
+</section></div>
+<form id="composer">
+<textarea rows="2" aria-label="Message Genie" id="message" placeholder="Try “Something spicy under ₹300”" required></textarea>
+<div class="row">
+<button type="button" id="browse">☰ &nbsp;Menus</button>
+<button type="button" id="voice" hidden>Dictate</button>
+<button type="submit" class="primary" aria-label="Send" id="send">↑</button>
+</div></form>
+<small>Demo orders only · Check ingredients before confirming</small>
+</section>
+<aside id="bag" class="card"><div class="row"><h2>Your bag</h2><button id="bagClose">Close</button></div><div id="contents"></div>
+<button id="prefs" class="outline"></button>
+<button id="logout">Sign out</button>
+</aside>
+</main>
+<dialog id="modal"><div class="row"><h2 id="heading"></h2><button id="close" aria-label="Close">✕</button></div><div id="panel"></div></dialog>
+<div id="toast" hidden role="alert"></div>
+</body></html>

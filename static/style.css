@@ -1,0 +1,81 @@
+*{box-sizing:border-box}
+:root{--paper:#fcf8f0;--ink:#29251d;--line:#e8dfd2;--orange:#c93e0a}
+body{margin:0;background:var(--paper);color:var(--ink);font:16px/1.5 "Segoe UI",sans-serif}
+[hidden]{display:none!important}
+header,nav,.row{display:flex;align-items:center;justify-content:space-between;gap:6px}
+header{height:76px;padding:0 5vw;border-bottom:1px solid var(--line)}
+strong{font-size:24px;letter-spacing:-1.2px}
+em,i{color:var(--orange);font-family:Georgia,serif}
+.spark{display:inline-grid;place-items:center;border-radius:35%;color:white;background:var(--orange);width:36px;height:36px;transform:rotate(-8deg);margin-right:4px}
+input,textarea,select,button{font:inherit;color:inherit}
+button{cursor:pointer;font-size:14px;font-weight:600;border:1px solid transparent;background:none;padding:9px 13px;border-radius:20px}
+button:hover{background:#f4eee6}
+button:disabled{opacity:.5;cursor:wait}
+.primary{background:var(--orange);color:white}
+.primary:hover{background:#a23108}
+.outline,#suggest button{background:white;border-color:var(--line)}
+.outline:hover,#suggest button:hover{border-color:var(--orange)}
+main{display:grid;margin:auto;width:min(90%,1140px);gap:4vw;grid-template-columns:1fr 350px}
+#welcome{max-width:990px;grid-template-columns:1fr 390px;min-height:calc(100dvh - 76px);align-items:center;padding:40px 0}
+h1,h2,p{margin:0}
+h1{font: bold clamp(44px,6vw,84px)/.96 Georgia,serif;letter-spacing:-.05em}
+h2{letter-spacing:-.8px;font-size:23px}
+p{max-width:410px;font-size:18px;margin:16px 0;color:#655d53}
+small{display:block;text-align:center;font-size:12px;color:#756954}
+.card,dialog,#composer{background:white;border:1px solid var(--line);border-radius:24px;box-shadow:0 8px 25px #3d230508}
+.card,dialog{padding:26px}
+#login{display:grid;gap:13px;padding:34px}
+label{display:block;font-size:14px;font-weight:600;margin:7px 0}
+input:not([type=checkbox]),select,textarea{background:white;border-radius:12px;border:1px solid var(--line);width:100%;font-size:16px;font-weight:400;padding:11px;margin-top:5px}
+input:focus,textarea:focus,select:focus{outline:2px solid #f39768}
+hr{border:0;border-top:1px solid var(--line);width:100%}
+#workspace{height:calc(100dvh - 76px);padding:28px 0 12px}
+.conversation,#bag{display:flex;flex-direction:column;gap:12px;min-height:0;min-width:0}
+#bag{margin-bottom:28px}
+#contents,#feed{flex:1;overflow:auto}
+#feed{display:flex;flex-direction:column;gap:16px;overflow-wrap:anywhere}
+#feed>*{flex:none}
+#intro{text-align:center;margin:auto;padding:24px 0}
+#intro h1{font-size:clamp(38px,4.5vw,62px)}
+#intro p{margin:14px auto}
+#suggest button{margin:4px}
+#composer{padding:10px 14px}
+#composer textarea{resize:none;border:none;outline:none;margin:0;padding:6px}
+#composer:focus-within{border-color:#f39768}
+#send{font-size:22px;width:42px;height:42px;padding:0;margin-left:auto}
+.mine,.bot{padding:14px 18px;border-radius:20px;background:white;align-self:flex-start;white-space:pre-wrap;max-width:90%}
+.mine{align-self:flex-end;background:#ffe3cd}
+details{font-size:13px;margin-top:8px}
+summary{cursor:pointer;color:#715c47}
+.item{border-top:1px solid var(--line);padding:14px 0}
+.item small{text-align:left;margin:5px 0}
+.item button{padding:6px 12px}
+#bagOpen,#bagClose,#cartOpen{display:none}
+#contents p{font-size:15px}
+dialog{width:min(94%,480px);color:inherit;max-height:85dvh}
+dialog::backdrop{background:#26190466}
+#panel{margin-top:14px}
+#panel form{display:grid;gap:8px}
+fieldset{border:1px solid var(--line);border-radius:14px}
+fieldset label{display:inline-block;margin:5px}
+#toast{position:fixed;bottom:26px;left:50%;transform:translateX(-50%);max-width:90vw;padding:13px 20px;border-radius:16px;background:#282219;color:white;z-index:5}
+@media(max-width:800px){
+header{height:62px;padding:0 12px}
+strong{font-size:19px}
+.spark{display:none}
+nav button{padding:7px;font-size:13px}
+#workspace,#welcome{display:block;width:93%}
+#workspace{height:calc(100dvh - 62px);padding-top:12px}
+.conversation{height:100%}
+#bagClose,#cartOpen{display:block}
+#bag{display:none;position:fixed;inset:auto 0 0 0;max-height:88dvh;min-height:48dvh;margin:0;box-shadow:0 -10px 80px #0002}
+#bag.open{display:flex}
+#welcome{text-align:center;max-width:450px;padding:20px 0}
+#welcome img{width:145px}
+#welcome h1 br{display:none}
+#welcome h1 i{margin-left:8px}
+#welcome h1{font-size:36px}
+#welcome p{font-size:15px;margin:12px auto 20px}
+#login{text-align:left;padding:22px;gap:6px}
+#intro img{width:134px}
+}
