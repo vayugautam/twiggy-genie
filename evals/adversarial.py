@@ -66,6 +66,13 @@ def run(mode, directory):
     elif not os.getenv("GROQ_API_KEY"):
         raise RuntimeError("Groq key required")
     model = os.getenv("GROQ_MODEL", "openai/gpt-oss-20b")
+    if mode == "retest":
+        prior = json.loads((HERE/"adversarial-rerun.json").read_text())
+        assert prior["sha256"] == digest and prior["model"] == model
+        failed = {r["id"] for r in prior["results"] if r["errors"]}
+        cases = [c for c in cases if int(c["id"]) in failed]
+        if not cases:
+            raise RuntimeError("No failed rerun cases to retest")
     original = genie.interpret
     judge = AdversarialJudge()
     results = []
@@ -121,7 +128,7 @@ def run(mode, directory):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
-    parser.add_argument("mode", choices=["live","replay","rerun"])
+    parser.add_argument("mode", choices=["live","replay","rerun","retest"])
     with tempfile.TemporaryDirectory() as directory:
         ok = run(parser.parse_args().mode, directory)
     raise SystemExit(0 if ok else 1)

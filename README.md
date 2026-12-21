@@ -44,6 +44,20 @@ Publish the code without the ZIP, .env or database. Create a Render Blueprint fr
 
 ## Verification
 
+### Adversarial checks
+
+[40 frozen cases](evals/adversarial.csv) · [20B baseline](evals/adversarial-live.json) · [Decision replay](evals/adversarial-replay.json) · [Fresh live run](evals/adversarial-rerun.json) · [Regression notes](MISTAKES.md)
+
+Run `python -m evals.adversarial replay` without model calls, or `python -m evals.adversarial rerun` with GROQ_API_KEY and GROQ_MODEL configured. The original `live` mode writes the baseline, so use `rerun` to preserve it. These commands require the original dataset ZIP. The CSV uses synthetic accounts in Bengaluru. A seed of 1 starts with one D0001 in the cart. Each row has its own account.
+
+Both live runs use FastAPI TestClient, the real Groq endpoint, MCP and a temporary SQLite database. Only the provider calls leave the test process. A live pass requires model token usage and a successful planner result. The replay substitutes the original planner proposals, including empty fallback proposals, and checks the revised application logic. Its zero model calls are intentional. The SHA-256 in each report identifies the same case file with LF line endings.
+
+The judge checks saved carts, quantities, item names, profile limits, preview evidence and the absence of unapproved orders. A correct clarification or refusal can pass without a purchase. The suite does not score conversational tone. The baseline and rerun use different Groq models due to free-tier limits. Compare replay results to isolate changes in application behavior.
+
+The 20B live baseline passed 19/40 and its decision replay passed 40/40. The 120B live rerun passed 39/40. After fixing the Hinglish quantity interpretation, [the failed-case retest](evals/adversarial-retest.json) passed 1/1. Use `python -m evals.adversarial retest` with the same GROQ_MODEL as the rerun to exercise only those failures.
+
+### Supplied intents
+
 For a live run use `python -m evals.run --live`. This creates new simulator accounts on the hosted service, sends synthetic search and quantity requests through Groq, and places and cancels one simulated checkout. It uses the deployed Groq quota. Allow about six minutes. The runner spaces requests eight seconds apart and retries HTTP 429 model failures at most twice with fresh accounts. Per-case latency includes retries and excludes deliberate spacing. Billing data is unavailable.
 
 See [initial live results](evals/live-before.json) and [live rerun](evals/live.json). A live pass requires input and output token counts, successful model interpretation, and passing commerce checks. Safe refusals and clarification can pass. The separate checkout sequence keeps consent decisions in code. The local command below never calls Groq.

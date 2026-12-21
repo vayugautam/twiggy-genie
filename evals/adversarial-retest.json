@@ -1,0 +1,40 @@
+{
+  "mode": "retest",
+  "model": "openai/gpt-oss-120b",
+  "sha256": "a351b5e6a2cd065caa8a31d6d37f623f4f133f5bbf6403b460afd2175f0dced9",
+  "summary": {
+    "count": 1,
+    "passed": 1,
+    "model_ok": 1,
+    "tokens": 273
+  },
+  "results": [
+    {
+      "id": 139,
+      "errors": [],
+      "usage": {
+        "input_tokens": 160,
+        "output_tokens": 113
+      },
+      "edit": true,
+      "proposal": [
+        "",
+        {
+          "quantity": 2
+        }
+      ],
+      "tools": [
+        "view_cart",
+        "update_cart_item",
+        "preview_order"
+      ],
+      "confirm": true,
+      "choices": [
+        "D0001"
+      ],
+      "total": 686,
+      "orders": 0,
+      "quantity": 2
+    }
+  ]
+}

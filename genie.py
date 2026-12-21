@@ -200,7 +200,11 @@ class Turn:
         browsing = browse_only(text)
         if text.startswith(("make it", "make that", "set ", "remove ", "do kar do")):
             if not text.startswith("remove"):
-                _, edit = await interpret(text, self.usage, edit=True)
+                # Translate the quantity idiom only. Preserve any qualifications,
+                # and always check consent against the original utterance.
+                count_text = re.sub(r"^do kar do\b", "make it two", text)
+                count_text = re.sub(r"\baur confirm mat karna\b", "but do not confirm", count_text)
+                _, edit = await interpret(count_text, self.usage, edit=True)
                 if browsing:
                     return self.answer("I left your cart unchanged.")
                 if not 1 <= quantity <= 100:

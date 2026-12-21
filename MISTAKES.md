@@ -26,3 +26,7 @@ The first live run passed 19/40. Seven requests returned HTTP 400 and sixteen fa
 - case 137 / budget — The quantity-edit branch skipped the new spending ceiling. Merge the latest constraints and validate the amended cart before saving.
 
 Replay exercises the captured proposals and fallback paths. It does not measure model availability. Check the live report separately for nonzero token counts and provider errors.
+
+- case 139 / quantity — GPT-OSS 120B interpreted “Do kar do aur confirm mat karna” as zero. Translate the quantity idiom for the extraction step and preserve the original text for consent. The targeted live retest returned two portions, a ₹686 preview and zero orders.
+
+Results for this frozen CSV: the 20B decision replay passed 40/40 without provider calls. The separate 120B live run passed 39/40, followed by 1/1 on the failed-case retest. Treat those as separate runs, not a single perfect live run. The deployed model remains 20B.

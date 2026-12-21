@@ -76,6 +76,15 @@ def test_real_mcp_consent(tmp_path, monkeypatch):
                         "make it 2.5", "make it two or three"):
             assert not say(message)["confirm"]
             assert say("cart")["data"]["total"] == 343
+        import genie
+        async def translated(message, usage, *, edit=False):
+            assert edit and message == "make it two but do not confirm"
+            return "", {"quantity": 2}
+        with monkeypatch.context() as scoped:
+            scoped.setattr(genie, "interpret", translated)
+            result = say("Do kar do aur confirm mat karna")
+            assert result["confirm"] and result["data"]["total"] == 686
+            assert "place_order" not in [step["tool"] for step in result["trace"]]
         say("clear cart")
         say("find spicy food without dairy, peanuts and soy")
         assert not say("add something unknown")["trace"]
