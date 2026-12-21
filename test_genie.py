@@ -23,6 +23,8 @@ def test_groq_planner_defaults_and_override(monkeypatch):
         async def create(self, **kwargs):
             calls.append(kwargs["model"])
             tool = Box(function=Box(arguments='{"q":"dosa","budget":300}'))
+            if kwargs["tools"][0]["function"]["name"] == "parse_quantity":
+                tool = Box(function=Box(arguments='{"quantity":2}'))
             return Box(usage=Box(prompt_tokens=10, completion_tokens=5),
                        choices=[Box(message=Box(tool_calls=[tool]))])
 
@@ -35,6 +37,7 @@ def test_groq_planner_defaults_and_override(monkeypatch):
     monkeypatch.setenv("GROQ_MODEL", "custom")
     asyncio.run(interpret("dosa", usage))
     assert calls == ["openai/gpt-oss-20b", "custom"]
+    assert asyncio.run(interpret("make it two", usage, edit=True))[1] == {"quantity": 2}
 
 
 def test_real_mcp_consent(tmp_path, monkeypatch):
@@ -51,6 +54,9 @@ def test_real_mcp_consent(tmp_path, monkeypatch):
             return client.post("/api/chat", json={"message":text}).json()
 
         assert not say("yes")["trace"]
+        assert "empty" in say("make it two")["reply"]
+        assert "budget" in say("order 100 paneer")["reply"]
+        assert not say("view cart")["data"]["items"]
         preview = say("order paneer")
         assert preview["confirm"], preview
         assert "confirmation_id" not in preview["data"]

@@ -4,6 +4,7 @@ from pathlib import Path
 from threading import Lock
 
 LESSONS = {
+    "model": "Check planner routing, provider errors and token usage. Never count offline fallback as a live model success.",
     "isolation": "Scope every order lookup to the authenticated user.",
     "consent": "Require a fresh preview and a standalone approval before placing an order.",
     "diet": "Check dietary labels and the explicit Jain flag on every item.",

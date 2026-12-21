@@ -3,6 +3,14 @@ from lessons import MemoryAgent
 from evals.run import JudgeAgent
 
 
+def test_live_judge_rejects_fallback_and_incomplete_usage():
+    assert not JudgeAgent.model_ok({})
+    assert not JudgeAgent.model_ok({"input_tokens": 1, "output_tokens": 0})
+    usage = {"input_tokens": 250, "output_tokens": 90}
+    assert not JudgeAgent.model_ok(usage | {"model_failed": True})
+    assert JudgeAgent.model_ok(usage)
+
+
 def test_memory_is_deduplicated_and_reloaded(tmp_path):
     path = tmp_path / "MISTAKES.md"
     for _ in range(2):

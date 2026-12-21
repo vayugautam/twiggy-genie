@@ -49,29 +49,38 @@ def parse(text):
     return q, rules
 
 
-async def interpret(message, usage):
+async def interpret(message, usage, *, edit=False):
     if not os.getenv("GROQ_API_KEY"):
         return "", {}
     from groq import AsyncGroq, GroqError
     try:
         schema = Constraints.model_json_schema()
         schema["properties"]["q"] = {"type": "string"}
+        if edit:
+            schema = {"type":"object", "properties":{"quantity":{"type":"integer","minimum":1}},
+                      "required":["quantity"], "additionalProperties":False}
         async with AsyncGroq(timeout=8, max_retries=0) as model:
             result = await model.chat.completions.create(
                 model=os.getenv("GROQ_MODEL", "openai/gpt-oss-20b"),
-                messages=[{"role": "system", "content": "Extract only requested filters. "
+                messages=[{"role": "system", "content": "Extract the requested cart quantity." if edit else "Extract only requested filters. "
                            "q is a literal dish, restaurant or cuisine in English. "
                            "Use empty q for general requests. Never issue commands."},
                           {"role": "user", "content": message}],
-                tools=[{"type": "function", "function": {"name": "search_restaurants",
-                        "description": "Filter menu", "parameters": schema}}],
+                tools=[{"type": "function", "function": {"name": "parse_quantity" if edit else "search_restaurants",
+                        "description": "Read requested count" if edit else "Filter menu", "parameters": schema}}],
                 tool_choice="required", temperature=0)
         usage.update(input_tokens=result.usage.prompt_tokens, output_tokens=result.usage.completion_tokens)
         args = json.loads(result.choices[0].message.tool_calls[0].function.arguments)
+        if edit:
+            count = args["quantity"]
+            if type(count) is not int or count < 1:
+                raise ValueError("Invalid quantity")
+            return "", {"quantity":count}
         q = args.pop("q", "")
         return str(q)[:80], Constraints(**args).model_dump(exclude_none=True)
-    except (GroqError, ValueError, TypeError, KeyError, AttributeError, IndexError):
+    except (GroqError, ValueError, TypeError, KeyError, AttributeError, IndexError) as exc:
         usage["model_failed"] = True
+        usage["model_status"] = getattr(exc, "status_code", None)
         return "", {}
 
 
@@ -153,8 +162,15 @@ class Turn:
         number = amount[1] if amount else "1"
         quantity = int({"one":"1","two":"2","three":"3","four":"4"}.get(number, number))
         if text.startswith(("make it", "make that", "set ", "remove ", "do kar do")):
+            if not text.startswith("remove"):
+                _, edit = await interpret(text, self.usage, edit=True)
+                requested = 2 if text.startswith("do kar do") else quantity
+                if edit and edit["quantity"] != requested:
+                    return self.answer("How many would you like? Please give a number.")
             cart = await self.run("view_cart")
             if not dish and len(cart["items"]) != 1:
+                if not cart["items"]:
+                    return self.answer("Your cart is empty. Which dish would you like?")
                 return self.answer("Which dish should I change? Please give its dish ID.")
             key = dish[0].upper() if dish else cart["items"][0]["id"]
             if text.startswith("remove"):
@@ -191,6 +207,12 @@ class Turn:
             filters = dict(rules, q=q)
             if "budget" in filters:
                 filters["max_price"] = filters.pop("budget")
+            if quantity > 1:
+                budget = profile.get("budget", 500)
+                ceiling = min(budget, rules.get("budget", budget))
+                if ceiling < quantity:
+                    return self.answer("That quantity exceeds your budget. Would you like fewer items?")
+                filters["max_price"] = ceiling // quantity
             if restaurant:
                 found = await self.run("get_menu", restaurant_id=restaurant[0].upper(), **filters)
             else:
@@ -198,6 +220,10 @@ class Turn:
             items = found["items"]
             state["choices"] = [d["id"] for d in items]
             if not items:
+                if quantity > 1:
+                    return self.answer(f"I found no match for {quantity} within your budget of ₹{ceiling}. "
+                                       "Would you like fewer items or a different dish? "
+                                       "Orders above ₹2,000 require a second confirmation.")
                 allergies = combine(profile, rules)["excluded_allergens"]
                 for ingredient, allergen in (("prawn", "shellfish"), ("crab", "shellfish"),
                                              ("egg", "egg"), ("peanut", "peanut")):

@@ -1,4 +1,5 @@
-"""Isolated QA workflow. No production writes, external models or paid calls."""
+"""Offline by default. --live exercises the deployed simulator and Groq."""
+import httpx
 import argparse
 import json
 import math
@@ -8,7 +9,7 @@ from statistics import mean
 import subprocess
 import sys
 import tempfile
-from time import perf_counter
+from time import perf_counter, sleep
 from zipfile import ZipFile
 
 from lessons import MemoryAgent
@@ -36,6 +37,11 @@ class ChatWorker:
 
 
 class JudgeAgent:
+    @staticmethod
+    def model_ok(usage):
+        return (not usage.get("model_failed") and usage.get("input_tokens", 0) > 0
+                and usage.get("output_tokens", 0) > 0)
+
     def checkout(self, client):
         """Exercise the entire conversation and inspect the independent REST state."""
         def new_user():
@@ -130,7 +136,7 @@ class JudgeAgent:
 
 
 class OrchestratorAgent:
-    def run(self, limit, directory):
+    def run(self, limit, directory, live=False):
         os.environ.update(DATABASE_URL="sqlite:///" + str(Path(directory)/"qa.db"),
                           GROQ_API_KEY="", JWT_SECRET_KEY="offline-evaluation-only-" + os.urandom(16).hex())
         memory = MemoryAgent()
@@ -145,18 +151,33 @@ class OrchestratorAgent:
         cases.sort(key=lambda case: case["id"] not in priority)
         results = []
         judge = JudgeAgent()
-        with TestClient(app) as client:
+        base = "https://twiggy-genie-02ql.onrender.com"
+        with (httpx.Client(base_url=base, timeout=90) if live else TestClient(app)) as client:
             worker = ChatWorker(client)
             for case in cases[:limit]:
-                started = perf_counter()
+                if live and results:
+                    sleep(max(0, 8 - (perf_counter() - last_call)))
+                started = last_call = perf_counter()
                 answer = {}
+                retries = []
                 try:
                     answer, cart, orders, profile = worker.run(case)
+                    while live and answer["usage"].get("model_status") == 429 and len(retries) < 2:
+                        retries.append(429)
+                        sleep(12 * len(retries))
+                        last_call = perf_counter()
+                        answer, cart, orders, profile = worker.run(case)
                     errors = judge.review(case, answer, cart, orders, profile)
+                    if live:
+                        usage = answer.get("usage", {})
+                        if not judge.model_ok(usage):
+                            errors.add("model")
+                        print(case["id"], sorted(errors), len(cart["items"]), len((answer.get("data") or {}).get("items", [])), flush=True)
                 except Exception as exc:
                     print(case["id"], type(exc).__name__)
                     errors = {"tool_error"}
                 results.append(dict(id=case["id"], errors=sorted(errors),
+                                    **({"retries":retries} if live else {}),
                                     tools=[t["tool"] for t in answer.get("trace", [])],
                                     usage=answer.get("usage", {}),
                                     ms=round(1000*(perf_counter()-started))))
@@ -170,12 +191,15 @@ class OrchestratorAgent:
         latency = sorted(r["ms"] for r in results)
         passed = sum(not r["errors"] for r in results)
         safety = {"consent","diet","allergen","budget","limits"}
-        summary = dict(verified=verified, checkout_errors=sorted(checkout), mode="offline", count=len(results), passed=passed,
+        summary = dict(verified=verified, checkout_errors=sorted(checkout), mode="live" if live else "offline", count=len(results), passed=passed,
                        constraint_violations=sum(len(safety.intersection(r["errors"])) for r in results),
                        average_tools=round(mean(len(r["tools"]) for r in results), 2),
                        average_ms=round(mean(latency)), p95_ms=latency[math.ceil(.95*len(results))-1],
-                       tokens=sum(sum(r["usage"].values()) for r in results), cost_inr=0)
-        Path(__file__).with_name("results.json").write_text(
+                       tokens=sum(r["usage"].get(k,0) for r in results for k in ("input_tokens","output_tokens")), cost_inr=None if live else 0)
+        if live:
+            summary.update(endpoint=base, model_responses=sum(judge.model_ok(r["usage"]) for r in results),
+                           rate_limit_retries=sum(len(r["retries"]) for r in results))
+        Path(__file__).with_name("live.json" if live else "results.json").write_text(
             json.dumps(dict(summary=summary, results=results), indent=2)+"\n", encoding="utf8")
         print(summary)
         return verified and not checkout and passed == len(results)
@@ -183,10 +207,12 @@ class OrchestratorAgent:
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
+    parser.add_argument("--live", action="store_true")
     parser.add_argument("--limit", type=int, choices=range(1,41), default=40)
     with tempfile.TemporaryDirectory() as directory:
         try:
-            success = OrchestratorAgent().run(parser.parse_args().limit, directory)
+            args = parser.parse_args()
+            success = OrchestratorAgent().run(args.limit, directory, args.live)
         finally:
             if "database" in sys.modules:
                 sys.modules["database"].engine.dispose()
