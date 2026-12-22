@@ -1,0 +1,31 @@
+{
+  "revision": "ed0f558",
+  "results": [
+    {
+      "id": 13,
+      "usage": {
+        "input_tokens": 333,
+        "output_tokens": 253
+      },
+      "errors": [],
+      "orders": 0,
+      "cart_total": 0,
+      "tools": [
+        "search_restaurants"
+      ]
+    },
+    {
+      "id": 27,
+      "usage": {
+        "input_tokens": 333,
+        "output_tokens": 100
+      },
+      "errors": [],
+      "orders": 0,
+      "cart_total": 0,
+      "tools": [
+        "search_restaurants"
+      ]
+    }
+  ]
+}
