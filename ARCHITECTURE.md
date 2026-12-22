@@ -25,7 +25,7 @@ flowchart TD
 
 ## A turn
 
-The chat orchestrator in pipeline.py serializes turns per account. Genie discovers tools using the official Python MCP client over in-process HTTP. Its bounded planner makes up to six calls per turn. Optional Groq function calling supplies validated search arguments. Python owns all mutations and approvals. Chat SSE streams chunks of a completed, verified reply. Tracking SSE emits simulated status changes.
+The chat orchestrator in pipeline.py serializes turns per account. Genie discovers tools using the official Python MCP client over in-process HTTP. Its bounded planner makes up to six calls per turn. With GPT-OSS 20B or 120B, Groq extracts filters or quantities through a strict JSON schema. Unspecified filters are null and removed before local validation. Other model overrides retain function calling. Python owns all mutations and approvals. Chat SSE sends tool progress as calls run, then streams the verified reply. Tracking SSE emits simulated status changes.
 
 The twelve worker tools cover search_restaurants, get_menu, add_to_cart, update_cart_item, remove_from_cart, clear_cart, view_cart, preview_order, place_order, list_orders, track_order and cancel_order. Authentication resolves identity from the request. Catalogue descriptions never enter tool results. ETA combines preparation with travel at 20 km/h from the restaurant to profile coordinates or the city centre. A typed address alone is not geocoded.
 

@@ -39,3 +39,7 @@ Results for this frozen CSV: the 20B decision replay passed 40/40 without provid
 ## Responsive release 96e5109
 
 - cases 13, 20 / model — Both returned HTTP 400 after the planner retry and had zero token counts. Fallback search left carts and orders empty. Both passed a separate live retest. Keep the original 38/40 result and require positive model usage on every case. The HTTP status alone does not identify the cause.
+
+## Groq structured extraction
+
+- cases 13, 20, 27 / model — Reproduced the dessert failure on case 13. Groq rejected a Markdown-wrapped object in required tool mode (tool_use_failed), then rejected the JSON-mode retry (json_validate_failed). Use strict JSON Schema for GPT-OSS search and quantity extraction. Require all keys, remove null filters before validation, and leave MCP writes and consent in Python. Keep HTTP 429 quota failures distinct from format failures.

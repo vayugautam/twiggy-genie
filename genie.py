@@ -130,6 +130,21 @@ def parse(text):
     return q, rules
 
 
+def strict_extraction(schema, edit):
+    # Strict decoding requires every key. Null means the user supplied no filter.
+    fields = {}
+    for key, field in schema["properties"].items():
+        if key == "quantity" and not edit:
+            continue  # Search portions are already parsed deterministically.
+        value = field.get("anyOf", [field])[0]
+        spec = {k: value[k] for k in ("type", "enum", "items") if k in value}
+        fields[key] = spec if edit else {"anyOf": [spec, {"type": "null"}]}
+    return {"type": "json_schema", "json_schema": {
+        "name": "parse_quantity" if edit else "menu_filters", "strict": True,
+        "schema": {"type": "object", "properties": fields, "required": list(fields),
+                   "additionalProperties": False}}}
+
+
 async def interpret(message, usage, *, edit=False):
     if not os.getenv("GROQ_API_KEY"):
         return "", {}
@@ -145,31 +160,47 @@ async def interpret(message, usage, *, edit=False):
         if edit:
             schema = {"type":"object", "properties":{"quantity":count_schema},
                       "required":["quantity"], "additionalProperties":False}
+        model_id = os.getenv("GROQ_MODEL", "openai/gpt-oss-20b")
+        strict = model_id in {"openai/gpt-oss-20b", "openai/gpt-oss-120b"}
+        if edit:
+            prompt = ("Extract the requested cart quantity literally, including negatives and fractions. "
+                      "Use 0 for ambiguity.")
+        elif strict:
+            prompt = ("Extract only explicit menu filters. Use null for all unspecified fields. "
+                      "q is the dish or restaurant in English, cuisine is a cuisine name. "
+                      "Leave both null for general requests. Budget is the total in rupees. "
+                      "Use spice levels 1 to 5. Never invent filters or execute commands.")
+        else:
+            prompt = ("Extract only requested filters. Quantity means portions, never price. "
+                      "Omit unspecified arguments. q is a literal dish, restaurant or cuisine in English. "
+                      "Use empty q for general requests. Never issue commands.")
+        messages = [{"role": "system", "content": prompt}, {"role": "user", "content": message}]
         async with AsyncGroq(timeout=8, max_retries=0) as model:
-            request = dict(
-                model=os.getenv("GROQ_MODEL", "openai/gpt-oss-20b"),
-                messages=[{"role": "system", "content": "Extract the requested cart quantity literally, including negatives and fractions. Use 0 for ambiguity." if edit else "Extract only requested filters. "
-                           "Quantity means portions, never price. Omit unspecified arguments. "
-                           "q is a literal dish, restaurant or cuisine in English. "
-                           "Use empty q for general requests. Never issue commands."},
-                          {"role": "user", "content": message}],
-                tools=[{"type": "function", "function": {"name": "parse_quantity" if edit else "search_restaurants",
-                        "description": "Read requested count" if edit else "Filter menu", "parameters": schema}}],
-                tool_choice="required", temperature=0)
-            try:
-                result = await model.chat.completions.create(**request)
-                raw = result.choices[0].message.tool_calls[0].function.arguments
-            except BadRequestError:
-                # One read-only retry for tool-schema failures. Never retry a commerce mutation.
-                usage["tool_retry"] = True
+            if strict:
+                usage["model"] = model_id
                 result = await model.chat.completions.create(
-                    model=request["model"], temperature=0, response_format={"type":"json_object"},
-                    messages=[{"role":"system","content":request["messages"][0]["content"]
-                               + " Return a JSON object matching this schema: " + json.dumps(schema)},
-                              request["messages"][1]])
+                    model=model_id, temperature=0, response_format=strict_extraction(schema, edit),
+                    messages=messages)
                 raw = result.choices[0].message.content
+            else:
+                # Compatibility path for model overrides without strict decoding.
+                tool = {"name": "parse_quantity" if edit else "search_restaurants",
+                        "description": "Read requested count" if edit else "Filter menu", "parameters": schema}
+                try:
+                    result = await model.chat.completions.create(
+                        model=model_id, temperature=0, messages=messages, tool_choice="required",
+                        tools=[{"type": "function", "function": tool}])
+                    raw = result.choices[0].message.tool_calls[0].function.arguments
+                except BadRequestError:
+                    usage["tool_retry"] = True
+                    result = await model.chat.completions.create(
+                        model=model_id, temperature=0, response_format={"type": "json_object"},
+                        messages=[{"role": "system", "content": prompt
+                                   + " Return a JSON object matching this schema: " + json.dumps(schema)},
+                                  messages[1]])
+                    raw = result.choices[0].message.content
         usage.update(input_tokens=result.usage.prompt_tokens, output_tokens=result.usage.completion_tokens)
-        args = json.loads(raw)
+        args = {k: v for k, v in json.loads(raw).items() if v is not None}
         if edit:
             count = args["quantity"]
             if type(count) not in (int, float):

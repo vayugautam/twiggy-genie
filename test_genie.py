@@ -22,6 +22,9 @@ def test_groq_planner_defaults_and_override(monkeypatch):
 
         async def create(self, **kwargs):
             calls.append(kwargs["model"])
+            if "response_format" in kwargs:
+                return Box(usage=Box(prompt_tokens=10, completion_tokens=5),
+                           choices=[Box(message=Box(content='{"q":"dosa","budget":300}'))])
             tool = Box(function=Box(arguments='{"q":"dosa","budget":300}'))
             if kwargs["tools"][0]["function"]["name"] == "parse_quantity":
                 tool = Box(function=Box(arguments='{"quantity":2}'))
@@ -132,12 +135,59 @@ def test_quantity_schema_retry_is_read_only(monkeypatch):
                        choices=[Box(message=Box(content='{"quantity":-2}'))])
 
     monkeypatch.setenv("GROQ_API_KEY", "test")
+    monkeypatch.setenv("GROQ_MODEL", "custom")
     monkeypatch.setattr(groq, "AsyncGroq", lambda **kwargs: Client())
     usage = {}
     _, edit = asyncio.run(interpret("make it -2", usage, edit=True))
     assert edit == {"quantity": -2}
     assert len(calls) == 2 and "tools" not in calls[1]
     assert usage == {"tool_retry": True, "input_tokens": 42, "output_tokens": 5}
+
+
+def test_strict_planner_dessert_and_edit(monkeypatch):
+    import asyncio
+    import json
+    from types import SimpleNamespace as Box
+    import groq
+    import jsonschema
+    from genie import interpret
+
+    calls = []
+
+    class Client:
+        async def __aenter__(self):
+            return Box(chat=Box(completions=self))
+
+        async def __aexit__(self, *args):
+            pass
+
+        async def create(self, **request):
+            calls.append(request["model"])
+            assert "tools" not in request and "tool_choice" not in request
+            fmt = request["response_format"]
+            assert fmt["type"] == "json_schema" and fmt["json_schema"]["strict"]
+            schema = fmt["json_schema"]["schema"]
+            assert set(schema["required"]) == set(schema["properties"])
+            assert schema["additionalProperties"] is False
+            if "quantity" in schema["properties"]:
+                data = {"quantity": -2}
+            else:
+                data = dict.fromkeys(schema["required"])
+                data.update(q="dessert", budget=150)
+            jsonschema.validate(data, schema)
+            return Box(usage=Box(prompt_tokens=32, completion_tokens=12),
+                       choices=[Box(message=Box(content=json.dumps(data)))])
+
+    monkeypatch.setenv("GROQ_API_KEY", "test")
+    monkeypatch.setattr(groq, "AsyncGroq", lambda **kwargs: Client())
+    for model in ("openai/gpt-oss-20b", "openai/gpt-oss-120b"):
+        monkeypatch.setenv("GROQ_MODEL", model)
+        usage = {}
+        q, rules = asyncio.run(interpret("a dessert under 150", usage))
+        assert q == "dessert" and rules == {"budget": 150, "min_spice_level": 1, "excluded_allergens": []}
+        assert usage == {"model": model, "input_tokens": 32, "output_tokens": 12}
+        assert asyncio.run(interpret("make it -2", {}, edit=True)) == ("", {"quantity": -2})
+        assert calls.count(model) == 2
 
 
 def test_planner_failure_is_logged(monkeypatch, caplog):
