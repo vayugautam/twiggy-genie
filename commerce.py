@@ -4,6 +4,7 @@ import json
 import math
 import secrets
 import time
+from collections import Counter
 from typing import Literal
 from uuid import uuid4
 
@@ -27,6 +28,7 @@ CENTERS = {"Bengaluru": (12.9716, 77.5946), "Delhi": (28.6139, 77.209),
            "Mumbai": (19.076, 72.8777), "Chennai": (13.0827, 80.2707),
            "Hyderabad": (17.385, 78.4867), "Pune": (18.5204, 73.8567)}
 DIETS = ["jain", "veg", "eggetarian", "nonveg"]
+DELIVERY_SECONDS = 120
 
 
 DISH_FIELDS = ("id", "restaurant_id", "name", "veg_type", "jain_friendly",
@@ -188,7 +190,7 @@ def status(row):
     if row.cancelled:
         return "CANCELLED"
     elapsed = time.time() - row.created
-    for end, label in [(15, "PLACED"), (30, "ACCEPTED"), (60, "PREPARING"), (120, "OUT_FOR_DELIVERY")]:
+    for end, label in [(15, "PLACED"), (30, "ACCEPTED"), (60, "PREPARING"), (DELIVERY_SECONDS, "OUT_FOR_DELIVERY")]:
         if elapsed < end:
             return label
     return "DELIVERED"
@@ -327,6 +329,52 @@ def authenticated(auth=Depends(HTTPBearer())):
     return current(auth).id
 
 
+@router.get("/recommendations")
+def recommendations(uid=Depends(authenticated)):
+    """Rank current, eligible dishes using only this user's completed purchases."""
+    with database.engine.connect() as db:
+        profile = db.scalar(select(users.c.profile).where(users.c.id == uid))
+        cart = db.scalar(select(carts.c.state).where(carts.c.uid == uid))
+        rules = combine(profile, cart["constraints"] if cart else {})
+        remaining = rules["budget"]
+        rid = None
+        if cart and cart["lines"]:
+            current = summarize(db, profile, cart, False)
+            remaining -= current["total"]
+            rid = current["items"][0]["restaurant_id"]
+        recent = db.scalars(select(orders.c.snapshot).where(
+            orders.c.uid == uid, orders.c.cancelled.is_(None),
+            orders.c.created <= time.time() - DELIVERY_SECONDS
+        ).order_by(orders.c.created.desc()).limit(30))
+        repeats, cuisines = Counter(), Counter()
+        for order in recent:
+            for item in order["items"]:
+                repeats[item["id"]] += 1
+                cuisines[item["cuisine"]] += 1
+        options = []
+        for restaurant, item in catalogue(db, profile, rid=rid):
+            if item["price"] > remaining or violation(restaurant, item, rules, profile["city"]):
+                continue
+            if cart and item["id"] in cart["lines"]:
+                continue
+            options.append(item)
+        options.sort(key=lambda d: (-repeats[d["id"]], -cuisines[d["cuisine"]],
+                                    -d["rating"], d["eta_minutes"], d["id"]))
+        picks, seen = [], set()
+        for item in options:
+            base = item["name"].split(" (")[0]
+            if base in seen:
+                continue
+            seen.add(base)
+            reason = ("Order again" if repeats[item["id"]] else
+                      "A cuisine you like" if cuisines[item["cuisine"]] else
+                      "Fits your bag" if rid else "Top rated")
+            picks.append(dict(item, reason=reason))
+            if len(picks) == 3:
+                break
+        return {"items": picks}
+
+
 @router.get("/search")
 def find(q: str = "", cuisine: str | None = None, min_rating: float | None = Query(None, ge=0, le=5),
          max_price: int | None = None, max_eta_minutes: int | None = None,
@@ -412,4 +460,5 @@ def stream(order_id: str, uid=Depends(authenticated)):
             await asyncio.sleep(2)
             row = await run_in_threadpool(track, order_id, uid)
 
-    return StreamingResponse(events(), media_type="text/event-stream")
+    return StreamingResponse(events(), media_type="text/event-stream",
+                             headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"})

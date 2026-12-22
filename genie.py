@@ -198,7 +198,8 @@ class Blocked(Exception):
 
 
 class Turn:
-    def __init__(self, state, session):
+    def __init__(self, state, session, emit=None):
+        self.emit = emit
         self.state = state
         self.session = session
         self.trace = []
@@ -209,13 +210,24 @@ class Turn:
         if len(self.trace) >= 6 or tool not in self.tools:
             raise Blocked("TOOL_UNAVAILABLE")
         start = perf_counter()
-        result = await self.session.call_tool(tool, kwargs)
+        step = len(self.trace)
+        if self.emit:
+            self.emit(dict(type="tool_start", step=step, tool=tool))
+        try:
+            result = await self.session.call_tool(tool, kwargs)
+        except Exception:
+            if self.emit:
+                self.emit(dict(type="tool_complete", step=step, tool=tool, ok=False,
+                               ms=round((perf_counter()-start)*1000)))
+            raise
         if result.isError:
             self.data = _parse_tool_error(result)
         else:
             self.data = result.structuredContent or _parse_tool_error(result)
         ok = not result.isError and "error" not in self.data
         self.trace.append(dict(tool=tool, ms=round((perf_counter()-start)*1000), ok=ok))
+        if self.emit:
+            self.emit(dict(type="tool_complete", step=step, **self.trace[-1]))
         if not ok:
             error = str(self.data.get("error", "TOOL_FAILED"))
             logger.warning("Genie tool %s failed: %s", tool, error)
@@ -519,12 +531,12 @@ class Turn:
         return await self.preview()
 
 
-async def respond(message: str, token: str, uid: str, profile=None) -> dict:
+async def respond(message: str, token: str, uid: str, profile=None, emit=None) -> dict:
     key = (uid, hashlib.sha256(token.encode()).digest())
     async with _locks[hash(uid) % len(_locks)]:
         state = _sessions.pop(key, {})
         async with connect(token) as session:
-            turn = Turn(state, session)
+            turn = Turn(state, session, emit)
             try:
                 response = await turn.act(message.strip().casefold().rstrip(".!"), profile or {})
             except Blocked as exc:

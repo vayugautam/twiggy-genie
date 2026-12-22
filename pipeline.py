@@ -57,11 +57,11 @@ class OrchestratorAgent:
         self.verifier = VerifierAgent()
         self.memory = MemoryAgent()
 
-    async def run(self, message, token, user):
+    async def run(self, message, token, user, emit=None):
         # Serialize follow-ups within the same account, leaving other chats independent.
         lock = locks.setdefault(user.id, asyncio.Lock())
         async with lock:
-            result = await genie.respond(message, token, user.id, user.profile)
+            result = await genie.respond(message, token, user.id, user.profile, emit)
             errors = self.verifier.check(result, user.profile, message)
             if errors:
                 self.memory.remember("chat", errors)
@@ -77,15 +77,26 @@ async def chat(body: Turn, request: Request, user=Depends(current), auth=Depends
     message = body.message.strip()
     if not message:
         raise HTTPException(422, "Enter a message.")
-    result = await orchestrator.run(message, auth.credentials, user)
     if "text/event-stream" not in request.headers.get("accept", ""):
-        return result
+        return await orchestrator.run(message, auth.credentials, user)
 
     async def events():
-        for word in result["reply"].splitlines(keepends=True):
-            for i in range(0, len(word), 16):
-                yield "data: " + json.dumps({"delta": word[i:i+16]}) + "\n\n"
-                await asyncio.sleep(0.018)
-        yield "data: " + json.dumps({"result": result}) + "\n\n"
+        queue = asyncio.Queue()
+        task = asyncio.create_task(orchestrator.run(message, auth.credentials, user, queue.put_nowait))
+        task.add_done_callback(lambda _: queue.put_nowait(None))
+        try:
+            yield 'data: {"type":"started"}\n\n'
+            while (event := await queue.get()) is not None:
+                yield "data: " + json.dumps(event) + "\n\n"
+            result = await task
+            # Only stream user-facing text once the response verifier has accepted it.
+            for line in result["reply"].splitlines(keepends=True):
+                yield "data: " + json.dumps({"delta": line}) + "\n\n"
+            yield "data: " + json.dumps({"result": result}) + "\n\n"
+        except Exception:
+            yield 'data: {"type":"error","error":"Could not complete this turn. Check your bag and orders before retrying."}\n\n'
+        finally:
+            task.cancel()
+            await asyncio.gather(task, return_exceptions=True)
     return StreamingResponse(events(), media_type="text/event-stream",
                              headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"})

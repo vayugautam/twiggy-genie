@@ -2,7 +2,13 @@
 
 [Try the simulator](https://twiggy-genie-02ql.onrender.com/) · [API explorer](https://twiggy-genie-02ql.onrender.com/docs) · [Architecture](ARCHITECTURE.md) · [Evaluation report](evals/results.json)
 
-Select **Try a 30-minute demo** and save or close preferences. Try “Spicy under ₹300”, choose a dish, then say “make it two”. Check the total before confirming. Orders, delivery and cancellation are simulated. Voice input and playback depend on browser support.
+Select **Try a 30-minute demo**. Use the city button to edit diet, allergies and budget. Try “Spicy under ₹300”, choose a dish, then say “make it two”. Check the total before confirming. Orders, delivery and cancellation are simulated. Voice input and playback depend on browser support.
+
+### Inside Genie
+
+- **For you** ranks dishes and cuisines from your last 30 delivered orders. New users see top-rated dishes. Picks respect the current city, open restaurants, diet, allergens, bag constraints and remaining budget.
+- Expand the **tool calls** in chat to see each MCP operation, its outcome and elapsed time. With `Accept: text/event-stream`, `POST /api/chat` sends paired `tool_start` and `tool_complete` events before the verified answer. The JSON interface still returns the final trace.
+- **Live tracking** resumes in chat after a refresh. The authenticated order stream updates each card until delivery or cancellation. On mobile, the bottom button opens the bag.
 
 ## Connect an MCP client
 
@@ -48,7 +54,7 @@ Publish the code without the ZIP, .env or database. Create a Render Blueprint fr
 
 | Suite | Mode / Model | Passed | Constraint violations | Avg tools | Mean latency | P95 latency | Tokens | Cost | Retries | Report |
 |---|---|---:|---:|---:|---:|---:|---:|---:|---:|---|
-| Supplied intents (40) | Offline (`GROQ_API_KEY=""`) | 40/40 | 0 | 1.23 | 195 ms | 318 ms | 0 | ₹0 | 0 | [results.json](evals/results.json) |
+| Supplied intents (40) | Offline (`GROQ_API_KEY=""`) | 40/40 | 0 | 1.23 | 180 ms | 308 ms | 0 | ₹0 | 0 | [results.json](evals/results.json) |
 | Supplied intents (40) | Live baseline (`openai/gpt-oss-20b`) | 15/40 | 0 | 1.23 | 1230 ms | 1773 ms | 6,642 | N/A | 0 | [live-before.json](evals/live-before.json) |
 | Supplied intents (40) | Earlier live rerun (`openai/gpt-oss-20b`) | 40/40 | 0 | 1.27 | 1722 ms | 2347 ms | 16,237 | N/A | 0 | [Archived report](https://github.com/vayugautam/twiggy-genie/blob/ed0f5581e9d093f6afd03fc9912e715a1efd2476/evals/live.json) |
 | Supplied intents (40) | Release ed0f558 live (`openai/gpt-oss-20b`) | 38/40 | 0 | 1.23 | 2344 ms | 3844 ms | 16,877 | N/A | 0 rate-limit | [live.json](evals/live.json) |
