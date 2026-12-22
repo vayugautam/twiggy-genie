@@ -30,3 +30,8 @@ Replay exercises the captured proposals and fallback paths. It does not measure 
 - case 139 / quantity — GPT-OSS 120B interpreted “Do kar do aur confirm mat karna” as zero. Translate the quantity idiom for the extraction step and preserve the original text for consent. The targeted live retest returned two portions, a ₹686 preview and zero orders.
 
 Results for this frozen CSV: the 20B decision replay passed 40/40 without provider calls. The separate 120B live run passed 39/40, followed by 1/1 on the failed-case retest. Treat those as separate runs, not a single perfect live run. The deployed model remains 20B.
+
+## P0 verification
+
+- case 4 / clarification — A default spice floor looked like an explicit filter. Compare against normalized defaults, and test both vague and rating-only requests.
+- Judge — Missing optional budgets triggered KeyError for 33 supplied cases. Use the API default of ₹500 before checking candidate eligibility. Test a dish on either side of that limit.

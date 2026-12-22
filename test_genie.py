@@ -57,6 +57,12 @@ def test_real_mcp_consent(tmp_path, monkeypatch):
         assert not clarification["trace"]
         assert "dish or cuisine" in clarification["reply"]
         assert "budget" in clarification["reply"]
+        assert not say("something nice")["trace"]
+        rated = say("rated at least 4.0")
+        assert rated["trace"][0]["tool"] == "search_restaurants"
+        assert rated["data"]["items"]
+        assert all(item["restaurant_rating"] >= 4.0 for item in rated["data"]["items"])
+        say("clear cart")
         assert not say("yes")["trace"]
         assert "empty" in say("make it two")["reply"]
         assert "budget" in say("order 100 paneer")["reply"]
@@ -160,4 +166,44 @@ def test_planner_failure_is_logged(monkeypatch, caplog):
     assert parsed == {}
     assert usage["model_failed"] and usage["model_status"] == 400
     assert "Genie planner failed" in caplog.text
+
+
+def test_dish_replacement_and_combined_confirmation(tmp_path, monkeypatch):
+    engine = create_engine(f"sqlite:///{tmp_path}/swap.db")
+    monkeypatch.delenv("GROQ_API_KEY", raising=False)
+    for module in (database, main):
+        monkeypatch.setattr(module, "engine", engine)
+    with TestClient(main.app) as client:
+        token = client.post("/api/eval/token", json={"city": "Bengaluru", "diet": "veg", "budget": 900}).json()["token"]
+        client.headers["authorization"] = "Bearer " + token
+
+        def say(text):
+            return client.post("/api/chat", json={"message": text}).json()
+
+        first = say("order paneer")
+        assert first["confirm"]
+        original_item = first["data"]["items"][0]
+        assert "paneer" in original_item["name"].lower()
+
+        swapped = say("swap the paneer for something less spicy")
+        assert swapped["confirm"]
+        assert "replace_cart_item" in [s["tool"] for s in swapped["trace"] if s["ok"]]
+        new_item = swapped["data"]["items"][0]
+        assert new_item["id"] != original_item["id"]
+        assert new_item["spice_level"] < original_item["spice_level"]
+
+        say("clear cart")
+        dosa_preview = say("add D0001")
+        assert dosa_preview["confirm"] and dosa_preview["data"]["total"] == 343
+
+        combined = say("yes but make it two")
+        assert combined["confirm"]
+        assert combined["data"]["total"] == 686
+        assert combined["data"]["items"][0]["quantity"] == 2
+        assert "place_order" not in [s["tool"] for s in combined["trace"]]
+        assert not client.get("/api/orders").json()["orders"]
+
+        placed = say("yes")
+        assert placed["data"]["status"] == "PLACED"
+        assert placed["data"]["total"] == 686
 

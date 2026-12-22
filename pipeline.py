@@ -42,7 +42,7 @@ class VerifierAgent:
         if "place_order" in tools and not genie.approved(message):
             errors.add("consent")
         data = result.get("data") or {}
-        if tools.intersection({"search_restaurants","get_menu","add_to_cart","preview_order","update_cart_item"}):
+        if tools.intersection({"search_restaurants","get_menu","add_to_cart","preview_order","update_cart_item","replace_cart_item"}):
             items = data.get("items", [])
             errors.update(self.inspect(items, profile))
             if "total" in data and data["total"] > profile["budget"]:

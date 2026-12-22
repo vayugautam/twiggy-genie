@@ -6,7 +6,7 @@ from typing import Literal
 from uuid import uuid4
 
 import jwt
-from fastapi import Depends, FastAPI, HTTPException
+from fastapi import Depends, FastAPI, HTTPException, Query
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from pwdlib import PasswordHash
 from pydantic import BaseModel, ConfigDict, EmailStr, Field, field_validator
@@ -114,7 +114,7 @@ def evaluator(body: Preferences):
     uid = str(uuid4())
     with engine.begin() as db:
         db.execute(users.insert().values(id=uid, profile=body.model_dump()))
-    return token(uid, 1800)
+    return {"token": token(uid, 1800)["token"]}
 
 
 @app.get("/api/profile")
@@ -135,11 +135,15 @@ def public(row):
 
 
 @app.get("/api/restaurants")
-def search(q: str = "", city: City | None = None, open_only: bool = True, user=Depends(current)):
+def search(q: str = "", city: City | None = None, cuisine: str | None = None,
+           min_rating: float | None = Query(None, ge=0, le=5),
+           open_only: bool = True, user=Depends(current)):
     with engine.connect() as db:
         rows = db.scalars(select(restaurants.c.data).where(
             restaurants.c.city == (city or user.profile["city"])).order_by(restaurants.c.id))
         return [public(r) for r in rows if (r["is_open"] or not open_only)
+                and (min_rating is None or r["rating"] >= min_rating)
+                and (not cuisine or cuisine.casefold() in r["cuisine"].casefold())
                 and q.casefold() in (r["name"] + " " + r["cuisine"]).casefold()]
 
 

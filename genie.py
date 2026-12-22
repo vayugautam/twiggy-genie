@@ -16,6 +16,52 @@ _sessions = OrderedDict()
 _locks = [asyncio.Lock() for _ in range(64)]
 
 
+CONSTRAINT_KEYS = (
+    "budget", "diet", "excluded_allergens",
+    "max_eta_minutes", "min_spice_level", "max_spice_level",
+)
+SEARCH_KEYS = CONSTRAINT_KEYS + ("cuisine", "min_rating")
+FILLER_WORDS = {
+    "swap", "replace", "switch", "change", "the", "my", "a", "an",
+    "dish", "item", "option", "please", "it", "that", "this", "one",
+}
+
+
+def constraint_payload(rules):
+    return {k: v for k, v in rules.items() if k in CONSTRAINT_KEYS and v is not None}
+
+
+def merge_rules(base, extra):
+    merged = combine(base, extra)
+    for key in ("cuisine", "min_rating"):
+        if extra.get(key) is not None:
+            merged[key] = extra[key]
+        elif base.get(key) is not None:
+            merged[key] = base[key]
+    return merged
+
+
+def _parse_tool_error(result):
+    raw = next((item.text for item in (result.content or [])
+                if getattr(item, "text", None)), "TOOL_FAILED")
+    start = raw.find("{")
+    if start != -1:
+        try:
+            payload = json.loads(raw[start:])
+            if isinstance(payload, dict) and ("code" in payload or "error" in payload):
+                code = str(payload.get("code") or payload.get("error") or "TOOL_FAILED")
+                return {
+                    "error": code,
+                    "code": code,
+                    "message": payload.get("message", code),
+                    "recoverable": payload.get("recoverable", True),
+                }
+        except ValueError:
+            pass
+    code = raw.rsplit(":", 1)[-1].strip() if ":" in raw else raw
+    return {"error": code or "TOOL_FAILED"}
+
+
 def approved(message):
     return message.strip().casefold().rstrip(".!") in {
         "yes", "yes please", "confirm", "confirm order", "yes, place order", "haan"
@@ -27,7 +73,10 @@ COUNT = r"(?:-?\d+|" + "|".join(COUNTS) + r")"
 
 
 def requested_count(text):
-    match = re.search(r"\b(?:make (?:it|that)|set|order|add|for|get me|buy|take|i want)\s+(" + COUNT + r")\b", text)
+    match = re.search(
+        r"\b(?:make (?:it|that)|set|(?:change|update)(?:\s+(?:it|that|quantity))?\s+to|order|add|for|get me|buy|take|i want)\s+(" + COUNT + r")\b",
+        text,
+    )
     if not match:
         return None
     if re.match(r"(?:[./]\d|\s*(?:or|to|-)\s*" + COUNT + r"\b|\s+and a half)", text[match.end():]):
@@ -38,7 +87,7 @@ def requested_count(text):
 
 def browse_only(text):
     return bool(re.match(r"(?:just )?(show|compare|find|browse|list|suggest|recommend)\b", text)
-                or re.search(r"\b(?:do not|don't|don’t|never|without)\s+(?:add|change|update|modify|order|buy|remove)\w*\b", text))
+                or re.search(r"\b(?:do not|don't|don’t|never|without)\s+(?:add|change|update|modify|order|buy|remove|replace|swap)\w*\b", text))
 
 
 def parse(text):
@@ -49,7 +98,17 @@ def parse(text):
         rules["budget"] = int(money[1])
     if eta := re.search(r"(\d+)\s*min", text):
         rules["max_eta_minutes"] = int(eta[1])
-    if re.search(r"spicy|teekha", text) and not re.search(r"(less|not|kam) spicy", text):
+    rating = (
+        re.search(r"(?:rated?|rating)\s*(?:above|over|at least|>=?)\s*([0-5](?:\.\d+)?)", text)
+        or re.search(r"\b([0-5](?:\.\d+)?)\s*\+?\s*(?:stars?|rating|rated)\b", text)
+    )
+    if rating:
+        val = float(rating[1])
+        if 0 <= val <= 5:
+            rules["min_rating"] = val
+    if re.search(r"\b(?:less|not|kam|low)\s*spicy\b|\bmild(?:er)?\b", text):
+        rules["max_spice_level"] = 2
+    elif re.search(r"\b(?:spicy|teekha)\b", text):
         rules["min_spice_level"] = 3
     if "jain" in text:
         rules["diet"] = "jain"
@@ -78,6 +137,8 @@ async def interpret(message, usage, *, edit=False):
     try:
         schema = Constraints.model_json_schema()
         schema["properties"]["q"] = {"type": "string"}
+        schema["properties"]["cuisine"] = {"type": "string"}
+        schema["properties"]["min_rating"] = {"type": "number", "minimum": 0, "maximum": 5}
         # Extraction must represent invalid requests too. Only commerce validates writes.
         count_schema = {"type":"number", "description":"Requested portions. Use 0 if ambiguous."}
         schema["properties"]["quantity"] = count_schema
@@ -116,7 +177,14 @@ async def interpret(message, usage, *, edit=False):
             return "", {"quantity":count}
         q = args.pop("q", "")
         args.pop("quantity", None)  # The deterministic parser controls the quantity.
-        return str(q)[:80], Constraints(**args).model_dump(exclude_none=True)
+        cuisine = args.pop("cuisine", None)
+        min_rating = args.pop("min_rating", None)
+        parsed = Constraints(**args).model_dump(exclude_none=True)
+        if cuisine:
+            parsed["cuisine"] = str(cuisine)[:40]
+        if isinstance(min_rating, (int, float)) and not isinstance(min_rating, bool) and 0 <= min_rating <= 5:
+            parsed["min_rating"] = float(min_rating)
+        return str(q)[:80], parsed
     except (GroqError, ValueError, TypeError, KeyError, AttributeError, IndexError) as exc:
         usage["model_failed"] = True
         usage["model_status"] = getattr(exc, "status_code", None)
@@ -142,10 +210,10 @@ class Turn:
             raise Blocked("TOOL_UNAVAILABLE")
         start = perf_counter()
         result = await self.session.call_tool(tool, kwargs)
-        self.data = result.structuredContent or {
-            "error": next((item.text for item in (result.content or [])
-                           if getattr(item, "text", None)), "TOOL_FAILED")
-        }
+        if result.isError:
+            self.data = _parse_tool_error(result)
+        else:
+            self.data = result.structuredContent or _parse_tool_error(result)
         ok = not result.isError and "error" not in self.data
         self.trace.append(dict(tool=tool, ms=round((perf_counter()-start)*1000), ok=ok))
         if not ok:
@@ -165,6 +233,120 @@ class Turn:
         question = ("This exceeds ₹2,000. Confirm again?" if preview else "Place the order?")
         return self.answer(f"{lines} · ₹{cart['total']} · {cart['eta_minutes']} min. {question}", True)
 
+    async def replace_item(self, cmd, text, profile, browsing):
+        if browsing:
+            return self.answer("I left your cart unchanged.")
+        cart = await self.run("view_cart")
+        if not cart["items"]:
+            return self.answer("Your cart is empty. Which dish would you like?")
+
+        parts = re.split(r"\b(?:for|with|to|instead of)\b", cmd, maxsplit=1)
+        target_part = parts[0]
+        wanted_part = parts[1].strip() if len(parts) > 1 else ""
+        if "instead of" in cmd and len(parts) > 1:
+            target_part, wanted_part = parts[1], parts[0]
+
+        target_dish = re.search(r"\bd\d{4}\b", target_part)
+        if target_dish:
+            matches = [i for i in cart["items"] if i["id"].lower() == target_dish[0]]
+        else:
+            words = [w for w in re.findall(r"[a-z0-9]+", target_part) if w not in FILLER_WORDS]
+            if not words:
+                matches = cart["items"] if len(cart["items"]) == 1 else []
+                if len(cart["items"]) > 1:
+                    return self.answer("Which dish in your cart should I replace? Please name it or give its dish ID.")
+            else:
+                matches = [i for i in cart["items"] if all(w in i["name"].lower() for w in words)]
+        if not matches:
+            return self.answer("I couldn't find that dish in your cart. Which dish should I replace?")
+        if len(matches) > 1:
+            return self.answer("Multiple dishes match in your cart. Which one should I replace? Please give its dish ID.")
+        target = matches[0]
+        target_words = [w for w in re.findall(r"[a-z0-9]+", target_part) if w not in FILLER_WORDS]
+
+        qty = requested_count(wanted_part or text)
+        quantity = target["quantity"] if qty is None else qty
+        if not 1 <= quantity <= 100:
+            return self.answer("Please specify one whole quantity from 1 to 100.")
+
+        want_q, want_rules = parse(wanted_part or text)
+        rep_rules = merge_rules(self.state.get("rules", {}), want_rules)
+        explicit_id = re.search(r"\bd\d{4}\b", wanted_part)
+        if explicit_id:
+            await self.run(
+                "replace_cart_item",
+                old_dish_id=target["id"],
+                new_dish_id=explicit_id[0].upper(),
+                quantity=quantity,
+                constraints=constraint_payload(rep_rules),
+            )
+            self.state["rules"] = rep_rules
+            return await self.preview()
+
+        if re.search(r"\b(?:less|not|kam|low)\s*spicy\b|\bmild(?:er)?\b|\bnot\s+hot\b", wanted_part or text):
+            max_spice = target["spice_level"] - 1
+            if max_spice < 1:
+                return self.answer(f"{target['name']} is already at the mildest spice level (1). Your cart is unchanged.")
+            rep_rules["max_spice_level"] = min(rep_rules.get("max_spice_level") or max_spice, max_spice)
+            rep_rules["min_spice_level"] = 1
+
+        if re.search(r"\b(?:cheaper|less expensive|lower price|affordable)\b", wanted_part or text):
+            max_p = target["price"] - 1
+            if max_p < 1:
+                return self.answer(f"I couldn't find a cheaper replacement for {target['name']}. Your cart is unchanged.")
+            rep_rules["budget"] = min(rep_rules.get("budget", max_p), max_p)
+
+        if re.search(r"\b(?:faster|quicker)\b", wanted_part or text):
+            max_e = max(1, target["eta_minutes"] - 1)
+            rep_rules["max_eta_minutes"] = min(rep_rules.get("max_eta_minutes", max_e), max_e)
+
+        profile_budget = profile.get("budget", 500)
+        ceiling = min(profile_budget, rep_rules.get("budget", profile_budget))
+        other_total = sum(i["price"] * i["quantity"] for i in cart["items"] if i["id"] != target["id"])
+        per_unit_max = (ceiling - other_total) // quantity
+        if per_unit_max < 1:
+            return self.answer("A replacement wouldn't fit within your budget. Your cart is unchanged.")
+
+        search_filters = {k: v for k, v in rep_rules.items() if k in SEARCH_KEYS and v is not None}
+        search_filters.pop("budget", None)
+        search_filters["max_price"] = per_unit_max
+        search_filters["limit"] = 10
+
+        async def find_candidates(query_text, same_restaurant=True):
+            if len(self.trace) >= 4:
+                return []
+            if same_restaurant:
+                res = await self.run("get_menu", restaurant_id=target["restaurant_id"], q=query_text, **search_filters)
+            else:
+                res = await self.run("search_restaurants", q=query_text, include_other_restaurants=True, **search_filters)
+            return [d for d in res["items"] if d["id"] != target["id"]]
+
+        preferred_q = want_q or (" ".join(target_words) if target_words else "")
+        candidates = await find_candidates(preferred_q, same_restaurant=True)
+        if not candidates and len(cart["items"]) == 1:
+            candidates = await find_candidates(preferred_q, same_restaurant=False)
+        if not candidates and not want_q and preferred_q:
+            candidates = await find_candidates("", same_restaurant=True)
+            if not candidates and len(cart["items"]) == 1:
+                candidates = await find_candidates("", same_restaurant=False)
+
+        if not candidates:
+            return self.answer(
+                f"I couldn't find a safe replacement for {target['name']} matching your restrictions, "
+                "so I kept your cart unchanged."
+            )
+
+        replacement = candidates[0]
+        await self.run(
+            "replace_cart_item",
+            old_dish_id=target["id"],
+            new_dish_id=replacement["id"],
+            quantity=quantity,
+            constraints=constraint_payload(rep_rules),
+        )
+        self.state["rules"] = rep_rules
+        return await self.preview()
+
     async def act(self, text, profile):
         self.tools = {t.name for t in (await self.session.list_tools()).tools}
         state = self.state
@@ -173,7 +355,7 @@ class Turn:
             if not pending:
                 return self.answer("Please preview your cart before confirming.")
             order = await self.run("place_order", confirmation_id=pending)
-            if "confirmation_id" in order:
+            if order.get("confirmation_id") and not order.get("order_id"):
                 return await self.preview(order)
             state.clear()
             return self.answer(f"Order {order['order_id']} placed for ₹{order['total']}.")
@@ -207,18 +389,22 @@ class Turn:
         amount = requested_count(text)
         quantity = 1 if amount is None else amount
         browsing = browse_only(text)
-        if text.startswith(("make it", "make that", "set ", "remove ", "do kar do")):
-            if not text.startswith("remove"):
+        cmd = re.sub(r"^(?:yes|yeah|ok|okay|sure|alright|haan)(?:\s*,\s*|\s+(?:but|and)\s+|\s+)", "", text)
+        is_qty_change = cmd.startswith(("make it", "make that", "set ", "remove ", "do kar do")) or (
+            amount is not None and re.match(r"(?:change|update)(?:\s+(?:it|that|quantity))?\s+to\b", cmd)
+        )
+        if is_qty_change:
+            if not cmd.startswith("remove"):
                 # Translate the quantity idiom only. Preserve any qualifications,
                 # and always check consent against the original utterance.
-                count_text = re.sub(r"^do kar do\b", "make it two", text)
+                count_text = re.sub(r"^do kar do\b", "make it two", cmd)
                 count_text = re.sub(r"\baur confirm mat karna\b", "but do not confirm", count_text)
                 _, edit = await interpret(count_text, self.usage, edit=True)
                 if browsing:
                     return self.answer("I left your cart unchanged.")
                 if not 1 <= quantity <= 100:
                     return self.answer("Please specify one whole quantity from 1 to 100.")
-                requested = 2 if text.startswith("do kar do") else quantity
+                requested = 2 if cmd.startswith("do kar do") else quantity
                 if edit and edit["quantity"] != requested:
                     return self.answer("How many would you like? Please give a number.")
             cart = await self.run("view_cart")
@@ -227,18 +413,20 @@ class Turn:
                     return self.answer("Your cart is empty. Which dish would you like?")
                 return self.answer("Which dish should I change? Please give its dish ID.")
             key = dish[0].upper() if dish else cart["items"][0]["id"]
-            if text.startswith("remove"):
+            if cmd.startswith("remove"):
                 await self.run("remove_from_cart", dish_id=key)
                 return self.answer("Removed that dish.")
-            if text.startswith("do kar do"):
+            if cmd.startswith("do kar do"):
                 quantity = 2
             elif not amount:
                 return self.answer("How many would you like?")
             _, restrictions = parse(text)
-            rules = combine(state.get("rules", {}), restrictions)
-            await self.run("update_cart_item", dish_id=key, quantity=quantity, constraints=rules)
+            rules = merge_rules(state.get("rules", {}), restrictions)
+            await self.run("update_cart_item", dish_id=key, quantity=quantity, constraints=constraint_payload(rules))
             state["rules"] = rules
             return await self.preview()
+        if re.search(r"\b(?:swap|replace|switch)\b", cmd) or re.match(r"change\b", cmd):
+            return await self.replace_item(cmd, text, profile, browsing)
 
         q, parsed = parse(text)
         restaurant = re.search(r"\br\d{3}\b", text)
@@ -255,13 +443,13 @@ class Turn:
         if not selected and not restaurant:
             model_q, extra = await interpret(text, self.usage)
             q = q or model_q
-            parsed = combine(parsed, extra)
+            parsed = merge_rules(parsed, extra)
         if not 1 <= quantity <= 100:
             return self.answer("Please specify one whole quantity from 1 to 100.")
-        rules = combine(state.get("rules", {}), parsed)
+        rules = merge_rules(state.get("rules", {}), parsed)
         state["rules"] = rules
         if not selected:
-            if not q and not restaurant and combine(parsed) == combine({}):
+            if not q and not restaurant and parsed == combine({}):
                 if self.usage.get("model_failed"):
                     status = self.usage.get("model_status")
                     detail = f" (status {status})" if status else ""
@@ -273,7 +461,8 @@ class Turn:
                     "Which dish or cuisine should I search for? You can also give me a budget "
                     "or dietary preference."
                 )
-            filters = dict(rules, q=q)
+            filters = {k: v for k, v in rules.items() if k in SEARCH_KEYS and v is not None}
+            filters["q"] = q
             if "budget" in filters:
                 filters["max_price"] = filters.pop("budget")
             if quantity > 1 and not browsing:
@@ -304,6 +493,8 @@ class Turn:
                     terms.append(f"₹{rules['budget']} budget")
                 if "max_eta_minutes" in rules:
                     terms.append(f"{rules['max_eta_minutes']}-minute delivery limit")
+                if rules.get("min_rating") is not None:
+                    terms.append(f"{rules['min_rating']}+ rating")
                 if rules.get("diet"):
                     terms.append(f"{rules['diet']} preference")
                 if rules.get("excluded_allergens"):
@@ -324,7 +515,7 @@ class Turn:
                     note = f"Prices per portion. {quantity} portions must fit ₹{ceiling} in total.\n"
                 return self.answer(f"{note}{options}\nWhich would you like to add?")
             selected = items[0]["id"]
-        await self.run("add_to_cart", dish_id=selected, quantity=quantity, constraints=rules)
+        await self.run("add_to_cart", dish_id=selected, quantity=quantity, constraints=constraint_payload(rules))
         return await self.preview()
 
 

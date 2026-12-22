@@ -160,3 +160,41 @@ def test_lifecycle_and_isolation(act, monkeypatch):
                               (60, "OUT_FOR_DELIVERY"), (120, "DELIVERED")]:
         monkeypatch.setattr(commerce.time, "time", lambda: now + seconds)
         assert act("track_order", order_id=oid)["status"] == expected
+
+
+def test_rating_cuisine_spice_filters_and_replace(act):
+    all_items = act("search_restaurants", limit=100)["items"]
+    sample = all_items[0]
+    assert "restaurant_rating" in sample
+    threshold = sample["restaurant_rating"]
+    at_threshold = act("search_restaurants", min_rating=threshold, cuisine=sample["cuisine"],
+                       max_spice_level=sample["spice_level"], limit=100)["items"]
+    assert any(d["id"] == sample["id"] for d in at_threshold)
+    assert all(
+        d["restaurant_rating"] >= threshold
+        and sample["cuisine"].lower() in d["cuisine"].lower()
+        and d["spice_level"] <= sample["spice_level"]
+        for d in at_threshold
+    )
+    if threshold < 5.0:
+        above = act("search_restaurants", min_rating=min(5.0, round(threshold + 0.01, 2)), limit=100)["items"]
+        assert all(d["restaurant_rating"] > threshold for d in above)
+
+    menu = act("get_menu", restaurant_id="R001", limit=25)["items"]
+    first, second = menu[0], menu[1]
+    act("add_to_cart", dish_id=first["id"], quantity=1)
+    old_cid = act("preview_order")["confirmation_id"]
+    replaced = act("replace_cart_item", old_dish_id=first["id"], new_dish_id=second["id"], quantity=2)
+    assert [i["id"] for i in replaced["items"]] == [second["id"]]
+    assert replaced["items"][0]["quantity"] == 2
+    assert replaced["version"] > 1
+    with pytest.raises(HTTPException, match="INVALID_CONFIRMATION"):
+        act("place_order", confirmation_id=old_cid)
+
+    modify(database.dishes, first["id"], "data", allergens=["peanut"])
+    with pytest.raises(HTTPException, match="ALLERGEN_CONFLICT"):
+        act("replace_cart_item", old_dish_id=second["id"], new_dish_id=first["id"],
+            quantity=1, constraints={"excluded_allergens": ["peanut"]})
+    cart_after_failure = act("view_cart")
+    assert [i["id"] for i in cart_after_failure["items"]] == [second["id"]]
+    assert cart_after_failure["items"][0]["quantity"] == 2

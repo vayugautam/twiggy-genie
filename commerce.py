@@ -29,6 +29,10 @@ CENTERS = {"Bengaluru": (12.9716, 77.5946), "Delhi": (28.6139, 77.209),
 DIETS = ["jain", "veg", "eggetarian", "nonveg"]
 
 
+DISH_FIELDS = ("id", "restaurant_id", "name", "veg_type", "jain_friendly",
+               "allergens", "price", "prep_minutes", "spice_level", "rating")
+
+
 class Constraints(BaseModel):
     model_config = ConfigDict(extra="forbid")
     budget: int | None = Field(None, gt=0)
@@ -36,6 +40,7 @@ class Constraints(BaseModel):
     excluded_allergens: list[str] = []
     max_eta_minutes: int | None = Field(None, gt=0)
     min_spice_level: int = Field(1, ge=1, le=5)
+    max_spice_level: int | None = Field(None, ge=1, le=5)
 
 
 class Edit(BaseModel):
@@ -45,6 +50,12 @@ class Edit(BaseModel):
 
 class Add(Edit):
     dish_id: str
+    quantity: int = Field(1, strict=True, gt=0, le=100)
+
+
+class Replace(Edit):
+    old_dish_id: str
+    new_dish_id: str
     quantity: int = Field(1, strict=True, gt=0, le=100)
 
 
@@ -60,7 +71,7 @@ def normalize(name):
 def combine(*layers):
     result = {"excluded_allergens": [], "min_spice_level": 1}
     for layer in layers:
-        for field in ("budget", "max_eta_minutes"):
+        for field in ("budget", "max_eta_minutes", "max_spice_level"):
             if layer.get(field) is not None:
                 result[field] = min(result.get(field, layer[field]), layer[field])
         if layer.get("diet"):
@@ -97,6 +108,8 @@ def violation(r, d, rules, city):
         return "ETA_EXCEEDED"
     if d["spice_level"] < rules["min_spice_level"]:
         return "SPICE_MISMATCH"
+    if rules.get("max_spice_level") is not None and d["spice_level"] > rules["max_spice_level"]:
+        return "SPICE_MISMATCH"
 
 
 def catalogue(db, profile, ids=None, rid=None):
@@ -108,8 +121,9 @@ def catalogue(db, profile, ids=None, rid=None):
         if rid:
             query = query.where(restaurants.c.id == rid)
     for r, d in db.execute(query):
-        yield r, dict(d, restaurant_name=r["name"], cuisine=r["cuisine"],
-                      eta_minutes=eta(r, d, profile))
+        yield r, {**{k: d[k] for k in DISH_FIELDS}, "restaurant_name": r["name"],
+                  "restaurant_rating": r["rating"], "cuisine": r["cuisine"],
+                  "eta_minutes": eta(r, d, profile)}
 
 
 def search(db, profile, args, menu):
@@ -117,13 +131,22 @@ def search(db, profile, args, menu):
         budget=args.get("max_price"), diet=args.get("diet"),
         excluded_allergens=args.get("excluded_allergens") or [],
         max_eta_minutes=args.get("max_eta_minutes"),
-        min_spice_level=args.get("min_spice_level", 1)).model_dump())
+        min_spice_level=args.get("min_spice_level", 1),
+        max_spice_level=args.get("max_spice_level")).model_dump())
     rid = args.get("restaurant_id")
     if menu and not db.scalar(select(restaurants.c.id).where(restaurants.c.id == rid)):
         raise HTTPException(404, "UNKNOWN_RESTAURANT")
+    min_rating = args.get("min_rating")
+    if min_rating is not None and not 0 <= min_rating <= 5:
+        raise HTTPException(422, "INVALID_ARGUMENTS")
+    cuisine = (args.get("cuisine") or "").strip().lower()
     words = (args.get("q") or "").lower().split()
     result = []
     for r, d in catalogue(db, profile, rid=rid):
+        if min_rating is not None and r["rating"] < min_rating:
+            continue
+        if cuisine and cuisine not in r["cuisine"].lower():
+            continue
         text = d["name"].lower()
         # A single food word in a venue name must not match its entire menu.
         venue_match = len(words) > 1 and " ".join(words) in r["name"].lower()
@@ -258,6 +281,19 @@ def transact(uid, name, args):
                 state["constraints"] = combine(state["constraints"], item.constraints.model_dump())
             changed()
             return save(summarize(db, profile, state))
+        if name == "replace_cart_item":
+            rep = Replace(**args)
+            if rep.old_dish_id not in lines:
+                raise HTTPException(404, "ITEM_NOT_FOUND")
+            lines.pop(rep.old_dish_id)
+            qty = rep.quantity + lines.get(rep.new_dish_id, 0)
+            if qty > 100:
+                raise HTTPException(422, "INVALID_QUANTITY")
+            lines[rep.new_dish_id] = qty
+            if rep.constraints:
+                state["constraints"] = combine(state["constraints"], rep.constraints.model_dump())
+            changed()
+            return save(summarize(db, profile, state))
 
         if name not in ("preview_order", "place_order"):
             raise HTTPException(404, "UNKNOWN_TOOL")
@@ -292,11 +328,17 @@ def authenticated(auth=Depends(HTTPBearer())):
 
 
 @router.get("/search")
-def find(q: str = "", max_price: int | None = None, max_eta_minutes: int | None = None,
-         min_spice_level: int = 1, diet: str | None = None, excluded_allergens: list[str] = Query([]),
+def find(q: str = "", cuisine: str | None = None, min_rating: float | None = Query(None, ge=0, le=5),
+         max_price: int | None = None, max_eta_minutes: int | None = None,
+         min_spice_level: int = 1, max_spice_level: int | None = Query(None, ge=1, le=5),
+         diet: str | None = None, excluded_allergens: list[str] = Query([]),
          limit: int = 5, uid=Depends(authenticated)):
-    return call(uid, "search_restaurants", dict(q=q, max_price=max_price, max_eta_minutes=max_eta_minutes,
-               min_spice_level=min_spice_level, diet=diet, excluded_allergens=excluded_allergens, limit=limit))
+    return call(uid, "search_restaurants", dict(
+        q=q, cuisine=cuisine, min_rating=min_rating, max_price=max_price,
+        max_eta_minutes=max_eta_minutes, min_spice_level=min_spice_level,
+        max_spice_level=max_spice_level, diet=diet,
+        excluded_allergens=excluded_allergens, limit=limit,
+    ))
 
 
 @router.get("/cart")
@@ -312,6 +354,11 @@ def clear(uid=Depends(authenticated)):
 @router.post("/cart/items")
 def add(item: Add, uid=Depends(authenticated)):
     return call(uid, "add_to_cart", item.model_dump())
+
+
+@router.post("/cart/replace")
+def replace(item: Replace, uid=Depends(authenticated)):
+    return call(uid, "replace_cart_item", item.model_dump())
 
 
 @router.patch("/cart/items/{dish_id}")
