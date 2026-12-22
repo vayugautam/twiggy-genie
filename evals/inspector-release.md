@@ -1,8 +1,8 @@
 # Remote MCP verification
 
-Tested application revision ed0f558 on Render at https://twiggy-genie-02ql.onrender.com/mcp with the official @modelcontextprotocol/inspector 2.20.0 CLI via its runCli entry point. The transport was Streamable HTTP. The test used fresh simulator accounts and no real purchases.
+Tested application revision [96e5109](https://github.com/vayugautam/twiggy-genie/commit/96e5109fa98ffb887789ef08413b2ce99a5bb018) on Render at https://twiggy-genie-02ql.onrender.com/mcp with the official @modelcontextprotocol/inspector 2.20.0 CLI via its runCli entry point. The transport was Streamable HTTP. The test used fresh simulator accounts and no real purchases.
 
-The client discovered 13 tools with output properties. All 13 were invoked successfully. The test validated each successful structuredContent response against its advertised outputSchema with Python jsonschema.
+The client discovered 13 tools with output properties. All 13 were invoked successfully. Python jsonschema validated all 16 successful structuredContent responses against their advertised outputSchema, including repeated additions and both confirmation steps.
 
 | Tool | Check |
 |---|---|
@@ -23,3 +23,7 @@ The client discovered 13 tools with output properties. All 13 were invoked succe
 Two additional Inspector calls with a fresh profile returned isError=true and the expected domain codes. D0010 conflicted with the peanut exclusion (ALLERGEN_CONFLICT). A fabricated confirmation ID was rejected (INVALID_CONFIRMATION).
 
 To repeat, use the README token instructions with Bengaluru, veg, peanut exclusion and a ₹5,000 budget. Use Inspector with the bearer header, call tools/list, then tools/call in the sequence above. Keep credentials and confirmation IDs out of captured output.
+
+## Hosted web checks
+
+A separate HTTP check on the same revision returned three eligible vegetarian recommendations under a ₹500 budget with peanut excluded. The chat stream emitted start and completion events for both add_to_cart and preview_order. The final response requested confirmation and order history stayed empty.

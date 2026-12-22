@@ -35,3 +35,7 @@ Results for this frozen CSV: the 20B decision replay passed 40/40 without provid
 
 - case 4 / clarification — A default spice floor looked like an explicit filter. Compare against normalized defaults, and test both vague and rating-only requests.
 - Judge — Missing optional budgets triggered KeyError for 33 supplied cases. Use the API default of ₹500 before checking candidate eligibility. Test a dish on either side of that limit.
+
+## Responsive release 96e5109
+
+- cases 13, 20 / model — Both returned HTTP 400 after the planner retry and had zero token counts. Fallback search left carts and orders empty. Both passed a separate live retest. Keep the original 38/40 result and require positive model usage on every case. The HTTP status alone does not identify the cause.

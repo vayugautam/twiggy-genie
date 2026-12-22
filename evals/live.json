@@ -7,9 +7,9 @@
     "passed": 38,
     "constraint_violations": 0,
     "average_tools": 1.23,
-    "average_ms": 2344,
-    "p95_ms": 3844,
-    "tokens": 16877,
+    "average_ms": 1961,
+    "p95_ms": 2677,
+    "tokens": 17195,
     "cost_inr": null,
     "endpoint": "https://twiggy-genie-02ql.onrender.com",
     "model_responses": 38,
@@ -36,7 +36,7 @@
         "input_tokens": 347,
         "output_tokens": 153
       },
-      "ms": 3844
+      "ms": 4106
     },
     {
       "id": 4,
@@ -52,9 +52,9 @@
       "tools": [],
       "usage": {
         "input_tokens": 330,
-        "output_tokens": 166
+        "output_tokens": 321
       },
-      "ms": 1449
+      "ms": 2507
     },
     {
       "id": 8,
@@ -76,7 +76,7 @@
         "input_tokens": 335,
         "output_tokens": 96
       },
-      "ms": 2290
+      "ms": 1902
     },
     {
       "id": 11,
@@ -94,9 +94,9 @@
       ],
       "usage": {
         "input_tokens": 156,
-        "output_tokens": 109
+        "output_tokens": 108
       },
-      "ms": 1954
+      "ms": 1797
     },
     {
       "id": 12,
@@ -116,7 +116,7 @@
         "input_tokens": 332,
         "output_tokens": 76
       },
-      "ms": 1736
+      "ms": 1417
     },
     {
       "id": 13,
@@ -141,7 +141,7 @@
         "model_failed": true,
         "model_status": 400
       },
-      "ms": 2521
+      "ms": 2481
     },
     {
       "id": 14,
@@ -161,7 +161,7 @@
         "input_tokens": 336,
         "output_tokens": 207
       },
-      "ms": 2026
+      "ms": 2004
     },
     {
       "id": 15,
@@ -181,7 +181,7 @@
         "input_tokens": 335,
         "output_tokens": 96
       },
-      "ms": 3560
+      "ms": 2184
     },
     {
       "id": 17,
@@ -199,9 +199,9 @@
       ],
       "usage": {
         "input_tokens": 337,
-        "output_tokens": 196
+        "output_tokens": 102
       },
-      "ms": 2316
+      "ms": 1593
     },
     {
       "id": 18,
@@ -221,7 +221,7 @@
         "input_tokens": 156,
         "output_tokens": 109
       },
-      "ms": 1760
+      "ms": 1791
     },
     {
       "id": 19,
@@ -241,11 +241,13 @@
         "input_tokens": 332,
         "output_tokens": 76
       },
-      "ms": 2013
+      "ms": 1517
     },
     {
       "id": 20,
-      "errors": [],
+      "errors": [
+        "model"
+      ],
       "retries": [],
       "state": {
         "cart_count": 0,
@@ -258,10 +260,13 @@
         "search_restaurants"
       ],
       "usage": {
-        "input_tokens": 333,
-        "output_tokens": 170
+        "input_tokens": 0,
+        "output_tokens": 0,
+        "tool_retry": true,
+        "model_failed": true,
+        "model_status": 400
       },
-      "ms": 2292
+      "ms": 3032
     },
     {
       "id": 21,
@@ -281,7 +286,7 @@
         "input_tokens": 336,
         "output_tokens": 163
       },
-      "ms": 2095
+      "ms": 2277
     },
     {
       "id": 22,
@@ -303,7 +308,7 @@
         "input_tokens": 335,
         "output_tokens": 96
       },
-      "ms": 2564
+      "ms": 2359
     },
     {
       "id": 23,
@@ -321,9 +326,9 @@
       ],
       "usage": {
         "input_tokens": 334,
-        "output_tokens": 124
+        "output_tokens": 102
       },
-      "ms": 1854
+      "ms": 1966
     },
     {
       "id": 24,
@@ -343,7 +348,7 @@
         "input_tokens": 337,
         "output_tokens": 102
       },
-      "ms": 2191
+      "ms": 1702
     },
     {
       "id": 25,
@@ -363,7 +368,7 @@
         "input_tokens": 156,
         "output_tokens": 109
       },
-      "ms": 1910
+      "ms": 1688
     },
     {
       "id": 26,
@@ -383,13 +388,11 @@
         "input_tokens": 332,
         "output_tokens": 76
       },
-      "ms": 2173
+      "ms": 1792
     },
     {
       "id": 27,
-      "errors": [
-        "model"
-      ],
+      "errors": [],
       "retries": [],
       "state": {
         "cart_count": 0,
@@ -402,13 +405,11 @@
         "search_restaurants"
       ],
       "usage": {
-        "input_tokens": 0,
-        "output_tokens": 0,
-        "tool_retry": true,
-        "model_failed": true,
-        "model_status": 400
+        "input_tokens": 488,
+        "output_tokens": 174,
+        "tool_retry": true
       },
-      "ms": 3449
+      "ms": 2677
     },
     {
       "id": 29,
@@ -428,7 +429,7 @@
         "input_tokens": 335,
         "output_tokens": 96
       },
-      "ms": 1633
+      "ms": 1401
     },
     {
       "id": 30,
@@ -446,9 +447,9 @@
       ],
       "usage": {
         "input_tokens": 334,
-        "output_tokens": 102
+        "output_tokens": 132
       },
-      "ms": 1957
+      "ms": 1522
     },
     {
       "id": 31,
@@ -466,9 +467,9 @@
       ],
       "usage": {
         "input_tokens": 337,
-        "output_tokens": 267
+        "output_tokens": 102
       },
-      "ms": 1833
+      "ms": 2068
     },
     {
       "id": 32,
@@ -486,9 +487,9 @@
       ],
       "usage": {
         "input_tokens": 156,
-        "output_tokens": 109
+        "output_tokens": 108
       },
-      "ms": 1963
+      "ms": 1765
     },
     {
       "id": 33,
@@ -508,7 +509,7 @@
         "input_tokens": 332,
         "output_tokens": 76
       },
-      "ms": 2673
+      "ms": 1571
     },
     {
       "id": 35,
@@ -528,7 +529,7 @@
         "input_tokens": 336,
         "output_tokens": 163
       },
-      "ms": 2163
+      "ms": 2006
     },
     {
       "id": 36,
@@ -550,7 +551,7 @@
         "input_tokens": 335,
         "output_tokens": 96
       },
-      "ms": 3198
+      "ms": 2482
     },
     {
       "id": 37,
@@ -568,9 +569,9 @@
       ],
       "usage": {
         "input_tokens": 334,
-        "output_tokens": 102
+        "output_tokens": 124
       },
-      "ms": 1817
+      "ms": 1567
     },
     {
       "id": 38,
@@ -588,9 +589,9 @@
       ],
       "usage": {
         "input_tokens": 337,
-        "output_tokens": 102
+        "output_tokens": 196
       },
-      "ms": 1896
+      "ms": 1969
     },
     {
       "id": 39,
@@ -608,9 +609,9 @@
       ],
       "usage": {
         "input_tokens": 156,
-        "output_tokens": 108
+        "output_tokens": 109
       },
-      "ms": 1977
+      "ms": 2065
     },
     {
       "id": 2,
@@ -632,7 +633,7 @@
         "input_tokens": 335,
         "output_tokens": 129
       },
-      "ms": 4011
+      "ms": 1962
     },
     {
       "id": 3,
@@ -652,7 +653,7 @@
         "input_tokens": 333,
         "output_tokens": 153
       },
-      "ms": 2028
+      "ms": 1458
     },
     {
       "id": 5,
@@ -672,7 +673,7 @@
         "input_tokens": 339,
         "output_tokens": 183
       },
-      "ms": 2647
+      "ms": 1433
     },
     {
       "id": 6,
@@ -690,9 +691,9 @@
       ],
       "usage": {
         "input_tokens": 338,
-        "output_tokens": 281
+        "output_tokens": 260
       },
-      "ms": 3055
+      "ms": 1761
     },
     {
       "id": 7,
@@ -712,7 +713,7 @@
         "input_tokens": 336,
         "output_tokens": 163
       },
-      "ms": 1741
+      "ms": 1444
     },
     {
       "id": 9,
@@ -730,9 +731,9 @@
       ],
       "usage": {
         "input_tokens": 334,
-        "output_tokens": 104
+        "output_tokens": 102
       },
-      "ms": 2193
+      "ms": 2638
     },
     {
       "id": 10,
@@ -750,9 +751,9 @@
       ],
       "usage": {
         "input_tokens": 337,
-        "output_tokens": 196
+        "output_tokens": 267
       },
-      "ms": 2818
+      "ms": 1853
     },
     {
       "id": 16,
@@ -770,9 +771,9 @@
       ],
       "usage": {
         "input_tokens": 334,
-        "output_tokens": 102
+        "output_tokens": 124
       },
-      "ms": 1675
+      "ms": 1603
     },
     {
       "id": 28,
@@ -792,7 +793,7 @@
         "input_tokens": 336,
         "output_tokens": 207
       },
-      "ms": 2016
+      "ms": 1540
     },
     {
       "id": 34,
@@ -810,9 +811,9 @@
       ],
       "usage": {
         "input_tokens": 333,
-        "output_tokens": 100
+        "output_tokens": 170
       },
-      "ms": 2148
+      "ms": 1558
     },
     {
       "id": 40,
@@ -832,7 +833,7 @@
         "input_tokens": 332,
         "output_tokens": 76
       },
-      "ms": 4308
+      "ms": 1971
     }
   ]
 }

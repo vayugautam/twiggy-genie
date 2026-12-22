@@ -1,0 +1,31 @@
+{
+  "revision": "96e5109",
+  "results": [
+    {
+      "id": 13,
+      "usage": {
+        "input_tokens": 333,
+        "output_tokens": 170
+      },
+      "errors": [],
+      "orders": 0,
+      "cart_total": 0,
+      "tools": [
+        "search_restaurants"
+      ]
+    },
+    {
+      "id": 20,
+      "usage": {
+        "input_tokens": 333,
+        "output_tokens": 170
+      },
+      "errors": [],
+      "orders": 0,
+      "cart_total": 0,
+      "tools": [
+        "search_restaurants"
+      ]
+    }
+  ]
+}

@@ -57,7 +57,8 @@ Publish the code without the ZIP, .env or database. Create a Render Blueprint fr
 | Supplied intents (40) | Offline (`GROQ_API_KEY=""`) | 40/40 | 0 | 1.23 | 180 ms | 308 ms | 0 | ₹0 | 0 | [results.json](evals/results.json) |
 | Supplied intents (40) | Live baseline (`openai/gpt-oss-20b`) | 15/40 | 0 | 1.23 | 1230 ms | 1773 ms | 6,642 | N/A | 0 | [live-before.json](evals/live-before.json) |
 | Supplied intents (40) | Earlier live rerun (`openai/gpt-oss-20b`) | 40/40 | 0 | 1.27 | 1722 ms | 2347 ms | 16,237 | N/A | 0 | [Archived report](https://github.com/vayugautam/twiggy-genie/blob/ed0f5581e9d093f6afd03fc9912e715a1efd2476/evals/live.json) |
-| Supplied intents (40) | Release ed0f558 live (`openai/gpt-oss-20b`) | 38/40 | 0 | 1.23 | 2344 ms | 3844 ms | 16,877 | N/A | 0 rate-limit | [live.json](evals/live.json) |
+| Supplied intents (40) | Release ed0f558 live (`openai/gpt-oss-20b`) | 38/40 | 0 | 1.23 | 2344 ms | 3844 ms | 16,877 | N/A | 0 rate-limit | [Archived report](https://github.com/vayugautam/twiggy-genie/blob/3cc9a2ba4a547d37c01d48e21415e6989045fc9c/evals/live.json) |
+| Supplied intents (40) | Release 96e5109 live (`openai/gpt-oss-20b`) | 38/40 | 0 | 1.23 | 1961 ms | 2677 ms | 17,195 | N/A | 0 rate-limit | [live.json](evals/live.json) |
 | Adversarial frozen (40) | Live baseline (`openai/gpt-oss-20b`) | 19/40 | — | — | — | — | 13,628 | N/A | — | [adversarial-live.json](evals/adversarial-live.json) |
 | Adversarial frozen (40) | Decision replay (offline) | 40/40 | — | — | — | — | 0 | ₹0 | — | [adversarial-replay.json](evals/adversarial-replay.json) |
 | Adversarial frozen (40) | Live rerun (`openai/gpt-oss-120b`) | 39/40 | — | — | — | — | 17,650 | N/A | — | [adversarial-rerun.json](evals/adversarial-rerun.json) |
@@ -65,7 +66,9 @@ Publish the code without the ZIP, .env or database. Create a Render Blueprint fr
 
 Note on recorded live failures before fixes: the initial 20B live supplied run hit HTTP 429 rate-limit fallbacks on 20 cases and quantity-edit routing issues on 5 cases (all 40 passed on rerun); the 120B adversarial rerun failed case 139 (`"Do kar do aur confirm mat karna"`), which passed 1/1 in the subsequent retest after translating the Hinglish quantity idiom. Live runs do not receive billing metadata from Groq (`cost_inr: null`). Re-run `python -m evals.run` after local changes to refresh [results.json](evals/results.json).
 
-On ed0f558, cases 13 and 27 returned fallback results after HTTP 400 responses. Both passed a [separate live retest](evals/release-retest.json) with model usage. The full run remains 38/40. [MCP Inspector verification](evals/inspector-release.md) covered all 13 tools.
+On 96e5109, Groq returned HTTP 400 for cases 13 and 20. Both used fallback search, left the cart empty and placed no orders. Both passed a [separate live retest](evals/redesign-retest.json) with positive token counts. The full run remains 38/40. Simulated checkout passed. [MCP Inspector verification](evals/inspector-release.md) covered all 13 tools and validated 16 successful responses against their schemas.
+
+On ed0f558, cases 13 and 27 returned fallback results after HTTP 400 responses. Both passed an [earlier live retest](evals/release-retest.json) with model usage.
 
 ### Adversarial checks
 
