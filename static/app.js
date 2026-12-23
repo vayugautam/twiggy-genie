@@ -480,6 +480,18 @@ $("message").onkeydown=e=>{
 for(const phrase of ["Spicy under ₹300","A dessert under 150","Vegetarian dinner without dairy"]){
   $("suggest").append(button(phrase,()=>ask(phrase)));
 }
+const foodScenes=[
+  ["Biryani","/static/images/biryani.jpg","biryani"],
+  ["North Indian","/static/images/north-indian.jpg","north indian"],
+  ["South Indian","/static/images/south-indian.jpg","south indian"],
+  ["Desserts & chaat","/static/images/desserts.jpg","dessert"]
+];
+for(const [label,src,query] of foodScenes){
+  const card=button("",()=>ask(query,"Explore "+label),"food-scene");
+  const image=node("img");image.src=src;image.alt="";image.loading="lazy";
+  card.append(image,node("span",label));
+  $("cuisineRail").append(card);
+}
 const Recognition=window.SpeechRecognition||window.webkitSpeechRecognition;
 if(Recognition){
   const mic=$("voice"), recognition=new Recognition();

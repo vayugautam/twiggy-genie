@@ -130,6 +130,16 @@ def parse(text):
     return q, rules
 
 
+def catalogue_term(value):
+    """Keep named foods and venues, drop phrases made only of meal context."""
+    normalized = re.sub(r"\b(?:gluten|dairy)[ -]free\b", "", value.casefold())
+    words = re.findall(r"\w+", normalized)
+    context = {"a", "an", "some", "something", "nice", "light", "healthy", "spicy",
+               "veg", "vegetarian", "nonveg", "non", "jain", "food", "dish", "meal",
+               "breakfast", "lunch", "dinner"}
+    return "" if all(w in context for w in words) else value.strip()
+
+
 def strict_extraction(schema, edit):
     # Strict decoding requires every key. Null means the user supplied no filter.
     fields = {}
@@ -206,9 +216,9 @@ async def interpret(message, usage, *, edit=False):
             if type(count) not in (int, float):
                 raise ValueError("Invalid quantity")
             return "", {"quantity":count}
-        q = args.pop("q", "")
+        q = catalogue_term(str(args.pop("q", "")))
         args.pop("quantity", None)  # The deterministic parser controls the quantity.
-        cuisine = args.pop("cuisine", None)
+        cuisine = catalogue_term(str(args.pop("cuisine", "")))
         min_rating = args.pop("min_rating", None)
         parsed = Constraints(**args).model_dump(exclude_none=True)
         if cuisine:

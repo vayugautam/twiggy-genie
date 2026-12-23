@@ -190,6 +190,49 @@ def test_strict_planner_dessert_and_edit(monkeypatch):
         assert calls.count(model) == 2
 
 
+def test_meal_context_does_not_hide_eligible_food(tmp_path, monkeypatch):
+    import json
+    from types import SimpleNamespace as Box
+    import groq
+    from genie import catalogue_term
+
+    assert catalogue_term("light Jain lunch") == ""
+    assert catalogue_term("Jain food") == ""
+    assert catalogue_term("Spice House 7") == "Spice House 7"
+    assert catalogue_term("veg biryani") == "veg biryani"
+    assert catalogue_term("dessert") == "dessert"
+
+    class Client:
+        async def __aenter__(self):
+            return Box(chat=Box(completions=self))
+
+        async def __aexit__(self, *args):
+            pass
+
+        async def create(self, **request):
+            data = dict.fromkeys(request["response_format"]["json_schema"]["schema"]["required"])
+            data.update(q="vegetarian dinner", diet="veg", budget=350, excluded_allergens=["dairy"])
+            return Box(usage=Box(prompt_tokens=40, completion_tokens=20),
+                       choices=[Box(message=Box(content=json.dumps(data)))])
+
+    engine = create_engine(f"sqlite:///{tmp_path}/meals.db")
+    for module in (main, database):
+        monkeypatch.setattr(module, "engine", engine)
+    monkeypatch.setattr(groq, "AsyncGroq", lambda **kwargs: Client())
+    monkeypatch.setenv("GROQ_API_KEY", "test")
+    monkeypatch.setenv("GROQ_MODEL", "openai/gpt-oss-120b")
+    with TestClient(main.app) as client:
+        profile = {"city": "Mumbai", "diet": "veg", "allergens": ["dairy"]}
+        token = client.post("/api/eval/token", json=profile).json()["token"]
+        client.headers["authorization"] = "Bearer " + token
+        result = client.post("/api/chat", json={"message": "a vegetarian dinner without dairy under 350"}).json()
+        items = result["data"]["items"]
+        assert not result["usage"].get("model_failed") and items
+        assert all(d["veg_type"] == "veg" and "dairy" not in d["allergens"]
+                   and d["price"] <= 350 for d in items)
+        assert not client.get("/api/cart").json()["items"]
+
+
 def test_planner_failure_is_logged(monkeypatch, caplog):
     import asyncio
     import groq

@@ -1,5 +1,7 @@
 .env
 .venv/
+Original/
+twiggy-&-genie.zip
 *.zip
 *.db*
 __pycache__/

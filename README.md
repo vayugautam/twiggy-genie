@@ -2,6 +2,12 @@
 
 [Try the simulator](https://twiggy-genie-02ql.onrender.com/) · [API explorer](https://twiggy-genie-02ql.onrender.com/docs) · [Architecture](ARCHITECTURE.md) · [Evaluation report](evals/results.json)
 
+## Database
+
+The production database is Neon PostgreSQL. Configure `DATABASE_URL` with Neon's pooled PostgreSQL connection string and `sslmode=require`. SQLAlchemy connects through psycopg and checks connections before use. Keep the URL only in the local `.env` or the Render service environment. The checked-in `.env.example` uses placeholders.
+
+The original FastAPI implementation remains the backend. The companion `twiggy-&-genie` app is a React and TypeScript frontend backed by an Express server. Its discovery, MCP setup and guardrail ideas are reference material. Do not deploy its Express server in place of FastAPI or copy its private state store into production.
+
 Select **Try a 30-minute demo**. Use the city button to edit diet, allergies and budget. Try “Spicy under ₹300”, choose a dish, then say “make it two”. Check the total before confirming. Orders, delivery and cancellation are simulated. Voice input and playback depend on browser support.
 
 ### Inside Genie

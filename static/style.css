@@ -59,6 +59,15 @@ nav button,#suggest button{border-radius:99px}
 .banner p{font-size:15px;color:#68452e}
 #suggest{display:flex;gap:8px;flex-wrap:wrap;margin:16px 0 23px}
 #suggest button{font-size:13px;min-height:38px;padding:8px 14px}
+.discovery-head{display:flex;align-items:baseline;justify-content:space-between;gap:10px;margin:4px 1px 12px}
+.discovery-head h2{font-size:19px;letter-spacing:-.035em}
+.discovery-head span{font-size:12px;color:var(--dim)}
+.cuisine-rail{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin:0 0 24px}
+.food-scene{position:relative;overflow:hidden;border:0;padding:0;min-height:118px;border-radius:14px;text-align:left;background:#233b2d;color:white}
+.food-scene img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;transition:transform .25s}
+.food-scene:hover img{transform:scale(1.045)}
+.food-scene:after{content:"";position:absolute;inset:35% 0 0;background:linear-gradient(transparent,#14221cbb)}
+.food-scene span{position:absolute;z-index:1;left:13px;bottom:11px;font-size:14px;text-shadow:0 1px 6px #0008}
 .section{margin-bottom:10px}
 #edit{color:var(--green);font-size:13px;text-align:right;padding:5px}
 .tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,193px),1fr));gap:12px}
@@ -144,6 +153,8 @@ nav{gap:2px}nav button{padding:6px 9px;font-size:12px}
 .banner{padding:17px}.banner p{font-size:13px}
 #suggest{margin:10px 0;gap:6px}
 #suggest button{padding:6px 11px}
+.cuisine-rail{grid-template-columns:repeat(4,minmax(145px,1fr));overflow-x:auto;scrollbar-width:none;padding:1px 0 4px;margin-bottom:14px}
+.food-scene{min-height:92px}
 .section h2{font-size:20px}
 #feed{padding:1px 1px 14px}
 #composer{padding:6px 8px}#composer textarea{height:43px}
@@ -157,6 +168,7 @@ nav{gap:2px}nav button{padding:6px 9px;font-size:12px}
 .banner img{width:28%}
 .section{margin:0 0 6px}
 #edit{font-size:12px;max-width:52%}
+.discovery-head h2{font-size:17px}.discovery-head span{font-size:10px}
 .hero h1{font-size:clamp(31px,9.7vw,42px)}
 .hero p{max-width:100%;margin-top:16px}.art{width:32%;top:12%}
 #demoTag{font-size:10px;padding:5px 9px}

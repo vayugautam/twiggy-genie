@@ -42,4 +42,12 @@ Results for this frozen CSV: the 20B decision replay passed 40/40 without provid
 
 ## Groq structured extraction
 
+- cases 2, 14 / search — The model may put a mealtime or generic diet phrase into the literal dish field. Normalize these phrases before search, retain named dishes and venues, and keep diet, allergen and spending filters separate. Verify eligible results through MCP.
+
 - cases 13, 20, 27 / model — Reproduced the dessert failure on case 13. Groq rejected a Markdown-wrapped object in required tool mode (tool_use_failed), then rejected the JSON-mode retry (json_validate_failed). Use strict JSON Schema for GPT-OSS search and quantity extraction. Require all keys, remove null filters before validation, and leave MCP writes and consent in Python. Keep HTTP 429 quota failures distinct from format failures.
+- case 14 / search — Use a successful catalogue search before presenting recommendations.
+- case 35 / search — Use a successful catalogue search before presenting recommendations.
+- case 2 / preview — Return a real cart preview or explain the specific blocking constraint.
+- case 7 / search — Use a successful catalogue search before presenting recommendations.
+- case 28 / search — Use a successful catalogue search before presenting recommendations.
+- case suite / verification — Resolve the failing pytest checks before shipping.
