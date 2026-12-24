@@ -5,6 +5,7 @@ import json
 import logging
 import os
 import re
+import ssl
 from collections import OrderedDict
 from time import perf_counter
 
@@ -155,8 +156,45 @@ def strict_extraction(schema, edit):
                    "additionalProperties": False}}}
 
 
+async def gemini_extract(message, schema, edit, usage):
+    """Use Gemini only as structured intent extraction when the primary is unavailable."""
+    from google import genai
+    from google.genai import types
+    import truststore
+
+    fields = strict_extraction(schema, edit)["json_schema"]["schema"]
+    fields = dict(fields)
+    fields.pop("additionalProperties", None)
+    fields["properties"] = {
+        name: ({**field["anyOf"][0], "nullable": True} if "anyOf" in field else field)
+        for name, field in fields["properties"].items()
+    }
+    http_options = types.HttpOptions(async_client_args={
+        "verify": truststore.SSLContext(ssl.PROTOCOL_TLS_CLIENT)})
+    client = genai.Client(api_key=os.environ["GEMINI_API_KEY"], http_options=http_options)
+    try:
+        response = await client.aio.models.generate_content(
+            model=os.getenv("GEMINI_MODEL", "gemini-2.5-flash"),
+            contents=("Extract only search filters. Use null for unspecified fields. "
+                      "Never place an order or relax safety rules.\n" if not edit else
+                      "Extract the requested quantity literally. Use 0 if ambiguous.\n") + message,
+            config=types.GenerateContentConfig(
+                response_mime_type="application/json", response_schema=fields,
+                temperature=0))
+    finally:
+        aclose = getattr(client.aio, "aclose", None)
+        if aclose:
+            await aclose()
+    meta = response.usage_metadata
+    usage.update(model=os.getenv("GEMINI_MODEL", "gemini-2.5-flash"),
+                 provider="gemini",
+                 input_tokens=(meta.prompt_token_count if meta else 0) or 0,
+                 output_tokens=(meta.candidates_token_count if meta else 0) or 0)
+    return response.text
+
+
 async def interpret(message, usage, *, edit=False):
-    if not os.getenv("GROQ_API_KEY"):
+    if not os.getenv("GROQ_API_KEY") and not os.getenv("GEMINI_API_KEY"):
         return "", {}
     from groq import AsyncGroq, GroqError, BadRequestError
     try:
@@ -185,31 +223,44 @@ async def interpret(message, usage, *, edit=False):
                       "Omit unspecified arguments. q is a literal dish, restaurant or cuisine in English. "
                       "Use empty q for general requests. Never issue commands.")
         messages = [{"role": "system", "content": prompt}, {"role": "user", "content": message}]
-        async with AsyncGroq(timeout=8, max_retries=0) as model:
-            if strict:
-                usage["model"] = model_id
-                result = await model.chat.completions.create(
-                    model=model_id, temperature=0, response_format=strict_extraction(schema, edit),
-                    messages=messages)
-                raw = result.choices[0].message.content
-            else:
-                # Compatibility path for model overrides without strict decoding.
-                tool = {"name": "parse_quantity" if edit else "search_restaurants",
-                        "description": "Read requested count" if edit else "Filter menu", "parameters": schema}
-                try:
-                    result = await model.chat.completions.create(
-                        model=model_id, temperature=0, messages=messages, tool_choice="required",
-                        tools=[{"type": "function", "function": tool}])
-                    raw = result.choices[0].message.tool_calls[0].function.arguments
-                except BadRequestError:
-                    usage["tool_retry"] = True
-                    result = await model.chat.completions.create(
-                        model=model_id, temperature=0, response_format={"type": "json_object"},
-                        messages=[{"role": "system", "content": prompt
-                                   + " Return a JSON object matching this schema: " + json.dumps(schema)},
-                                  messages[1]])
-                    raw = result.choices[0].message.content
-        usage.update(input_tokens=result.usage.prompt_tokens, output_tokens=result.usage.completion_tokens)
+        if not os.getenv("GROQ_API_KEY"):
+            raw = await gemini_extract(message, schema, edit, usage)
+            result = None
+        else:
+            try:
+                async with AsyncGroq(timeout=8, max_retries=0) as model:
+                    if strict:
+                        result = await model.chat.completions.create(
+                            model=model_id, temperature=0,
+                            response_format=strict_extraction(schema, edit), messages=messages)
+                        raw = result.choices[0].message.content
+                    else:
+                        tool = {"name": "parse_quantity" if edit else "search_restaurants",
+                                "description": "Read requested count" if edit else "Filter menu",
+                                "parameters": schema}
+                        try:
+                            result = await model.chat.completions.create(
+                                model=model_id, temperature=0, messages=messages, tool_choice="required",
+                                tools=[{"type": "function", "function": tool}])
+                            raw = result.choices[0].message.tool_calls[0].function.arguments
+                        except BadRequestError:
+                            usage["tool_retry"] = True
+                            result = await model.chat.completions.create(
+                                model=model_id, temperature=0, response_format={"type": "json_object"},
+                                messages=[{"role": "system", "content": prompt
+                                           + " Return a JSON object matching this schema: " + json.dumps(schema)},
+                                          messages[1]])
+                            raw = result.choices[0].message.content
+            except GroqError as primary_error:
+                if not os.getenv("GEMINI_API_KEY"):
+                    raise
+                usage["fallback_from"] = "groq"
+                usage["primary_status"] = getattr(primary_error, "status_code", None)
+                raw = await gemini_extract(message, schema, edit, usage)
+                result = None
+        if result is not None:
+            usage.update(provider="groq", model=model_id, input_tokens=result.usage.prompt_tokens,
+                         output_tokens=result.usage.completion_tokens)
         args = {k: v for k, v in json.loads(raw).items() if v is not None}
         if edit:
             count = args["quantity"]
@@ -226,9 +277,9 @@ async def interpret(message, usage, *, edit=False):
         if isinstance(min_rating, (int, float)) and not isinstance(min_rating, bool) and 0 <= min_rating <= 5:
             parsed["min_rating"] = float(min_rating)
         return str(q)[:80], parsed
-    except (GroqError, ValueError, TypeError, KeyError, AttributeError, IndexError) as exc:
+    except Exception as exc:
         usage["model_failed"] = True
-        usage["model_status"] = getattr(exc, "status_code", None)
+        usage["model_status"] = getattr(exc, "status_code", None) or getattr(exc, "code", None)
         logger.warning("Genie planner failed: %s (status=%s)",
                        type(exc).__name__, usage["model_status"])
         return "", {}

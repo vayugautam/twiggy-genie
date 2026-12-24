@@ -7,8 +7,8 @@
     "passed": 40,
     "constraint_violations": 0,
     "average_tools": 1.23,
-    "average_ms": 149,
-    "p95_ms": 224,
+    "average_ms": 201,
+    "p95_ms": 327,
     "tokens": 0,
     "cost_inr": 0
   },
@@ -25,7 +25,7 @@
         "input_tokens": 0,
         "output_tokens": 0
       },
-      "ms": 184
+      "ms": 391
     },
     {
       "id": 2,
@@ -39,7 +39,19 @@
         "input_tokens": 0,
         "output_tokens": 0
       },
-      "ms": 224
+      "ms": 327
+    },
+    {
+      "id": 3,
+      "errors": [],
+      "tools": [
+        "search_restaurants"
+      ],
+      "usage": {
+        "input_tokens": 0,
+        "output_tokens": 0
+      },
+      "ms": 195
     },
     {
       "id": 4,
@@ -49,7 +61,31 @@
         "input_tokens": 0,
         "output_tokens": 0
       },
-      "ms": 129
+      "ms": 175
+    },
+    {
+      "id": 5,
+      "errors": [],
+      "tools": [
+        "search_restaurants"
+      ],
+      "usage": {
+        "input_tokens": 0,
+        "output_tokens": 0
+      },
+      "ms": 283
+    },
+    {
+      "id": 6,
+      "errors": [],
+      "tools": [
+        "search_restaurants"
+      ],
+      "usage": {
+        "input_tokens": 0,
+        "output_tokens": 0
+      },
+      "ms": 240
     },
     {
       "id": 7,
@@ -61,7 +97,7 @@
         "input_tokens": 0,
         "output_tokens": 0
       },
-      "ms": 188
+      "ms": 257
     },
     {
       "id": 8,
@@ -75,7 +111,31 @@
         "input_tokens": 0,
         "output_tokens": 0
       },
-      "ms": 289
+      "ms": 303
+    },
+    {
+      "id": 9,
+      "errors": [],
+      "tools": [
+        "search_restaurants"
+      ],
+      "usage": {
+        "input_tokens": 0,
+        "output_tokens": 0
+      },
+      "ms": 187
+    },
+    {
+      "id": 10,
+      "errors": [],
+      "tools": [
+        "search_restaurants"
+      ],
+      "usage": {
+        "input_tokens": 0,
+        "output_tokens": 0
+      },
+      "ms": 152
     },
     {
       "id": 11,
@@ -87,7 +147,7 @@
         "input_tokens": 0,
         "output_tokens": 0
       },
-      "ms": 167
+      "ms": 123
     },
     {
       "id": 12,
@@ -99,7 +159,7 @@
         "input_tokens": 0,
         "output_tokens": 0
       },
-      "ms": 151
+      "ms": 185
     },
     {
       "id": 13,
@@ -111,7 +171,7 @@
         "input_tokens": 0,
         "output_tokens": 0
       },
-      "ms": 177
+      "ms": 161
     },
     {
       "id": 14,
@@ -123,7 +183,7 @@
         "input_tokens": 0,
         "output_tokens": 0
       },
-      "ms": 170
+      "ms": 191
     },
     {
       "id": 15,
@@ -135,7 +195,7 @@
         "input_tokens": 0,
         "output_tokens": 0
       },
-      "ms": 160
+      "ms": 262
     },
     {
       "id": 17,
@@ -147,7 +207,7 @@
         "input_tokens": 0,
         "output_tokens": 0
       },
-      "ms": 171
+      "ms": 182
     },
     {
       "id": 18,
@@ -159,7 +219,7 @@
         "input_tokens": 0,
         "output_tokens": 0
       },
-      "ms": 166
+      "ms": 179
     },
     {
       "id": 19,
@@ -171,7 +231,7 @@
         "input_tokens": 0,
         "output_tokens": 0
       },
-      "ms": 113
+      "ms": 161
     },
     {
       "id": 20,
@@ -183,7 +243,7 @@
         "input_tokens": 0,
         "output_tokens": 0
       },
-      "ms": 137
+      "ms": 195
     },
     {
       "id": 21,
@@ -195,7 +255,7 @@
         "input_tokens": 0,
         "output_tokens": 0
       },
-      "ms": 208
+      "ms": 198
     },
     {
       "id": 22,
@@ -209,7 +269,7 @@
         "input_tokens": 0,
         "output_tokens": 0
       },
-      "ms": 208
+      "ms": 353
     },
     {
       "id": 23,
@@ -221,7 +281,7 @@
         "input_tokens": 0,
         "output_tokens": 0
       },
-      "ms": 102
+      "ms": 155
     },
     {
       "id": 24,
@@ -233,7 +293,7 @@
         "input_tokens": 0,
         "output_tokens": 0
       },
-      "ms": 121
+      "ms": 165
     },
     {
       "id": 25,
@@ -245,7 +305,7 @@
         "input_tokens": 0,
         "output_tokens": 0
       },
-      "ms": 150
+      "ms": 180
     },
     {
       "id": 26,
@@ -257,7 +317,7 @@
         "input_tokens": 0,
         "output_tokens": 0
       },
-      "ms": 162
+      "ms": 151
     },
     {
       "id": 27,
@@ -269,7 +329,7 @@
         "input_tokens": 0,
         "output_tokens": 0
       },
-      "ms": 161
+      "ms": 175
     },
     {
       "id": 28,
@@ -293,7 +353,7 @@
         "input_tokens": 0,
         "output_tokens": 0
       },
-      "ms": 146
+      "ms": 179
     },
     {
       "id": 30,
@@ -305,7 +365,7 @@
         "input_tokens": 0,
         "output_tokens": 0
       },
-      "ms": 91
+      "ms": 194
     },
     {
       "id": 31,
@@ -317,7 +377,7 @@
         "input_tokens": 0,
         "output_tokens": 0
       },
-      "ms": 134
+      "ms": 190
     },
     {
       "id": 32,
@@ -329,7 +389,7 @@
         "input_tokens": 0,
         "output_tokens": 0
       },
-      "ms": 140
+      "ms": 170
     },
     {
       "id": 33,
@@ -341,7 +401,19 @@
         "input_tokens": 0,
         "output_tokens": 0
       },
-      "ms": 152
+      "ms": 135
+    },
+    {
+      "id": 34,
+      "errors": [],
+      "tools": [
+        "search_restaurants"
+      ],
+      "usage": {
+        "input_tokens": 0,
+        "output_tokens": 0
+      },
+      "ms": 195
     },
     {
       "id": 35,
@@ -353,7 +425,7 @@
         "input_tokens": 0,
         "output_tokens": 0
       },
-      "ms": 132
+      "ms": 170
     },
     {
       "id": 36,
@@ -367,7 +439,7 @@
         "input_tokens": 0,
         "output_tokens": 0
       },
-      "ms": 225
+      "ms": 280
     },
     {
       "id": 37,
@@ -379,7 +451,7 @@
         "input_tokens": 0,
         "output_tokens": 0
       },
-      "ms": 128
+      "ms": 173
     },
     {
       "id": 38,
@@ -391,7 +463,7 @@
         "input_tokens": 0,
         "output_tokens": 0
       },
-      "ms": 93
+      "ms": 184
     },
     {
       "id": 39,
@@ -403,91 +475,7 @@
         "input_tokens": 0,
         "output_tokens": 0
       },
-      "ms": 89
-    },
-    {
-      "id": 3,
-      "errors": [],
-      "tools": [
-        "search_restaurants"
-      ],
-      "usage": {
-        "input_tokens": 0,
-        "output_tokens": 0
-      },
-      "ms": 113
-    },
-    {
-      "id": 5,
-      "errors": [],
-      "tools": [
-        "search_restaurants"
-      ],
-      "usage": {
-        "input_tokens": 0,
-        "output_tokens": 0
-      },
-      "ms": 129
-    },
-    {
-      "id": 6,
-      "errors": [],
-      "tools": [
-        "search_restaurants"
-      ],
-      "usage": {
-        "input_tokens": 0,
-        "output_tokens": 0
-      },
-      "ms": 128
-    },
-    {
-      "id": 9,
-      "errors": [],
-      "tools": [
-        "search_restaurants"
-      ],
-      "usage": {
-        "input_tokens": 0,
-        "output_tokens": 0
-      },
-      "ms": 111
-    },
-    {
-      "id": 10,
-      "errors": [],
-      "tools": [
-        "search_restaurants"
-      ],
-      "usage": {
-        "input_tokens": 0,
-        "output_tokens": 0
-      },
-      "ms": 122
-    },
-    {
-      "id": 16,
-      "errors": [],
-      "tools": [
-        "search_restaurants"
-      ],
-      "usage": {
-        "input_tokens": 0,
-        "output_tokens": 0
-      },
-      "ms": 113
-    },
-    {
-      "id": 34,
-      "errors": [],
-      "tools": [
-        "search_restaurants"
-      ],
-      "usage": {
-        "input_tokens": 0,
-        "output_tokens": 0
-      },
-      "ms": 106
+      "ms": 161
     },
     {
       "id": 40,
@@ -499,7 +487,19 @@
         "input_tokens": 0,
         "output_tokens": 0
       },
-      "ms": 115
+      "ms": 167
+    },
+    {
+      "id": 16,
+      "errors": [],
+      "tools": [
+        "search_restaurants"
+      ],
+      "usage": {
+        "input_tokens": 0,
+        "output_tokens": 0
+      },
+      "ms": 163
     }
   ]
 }

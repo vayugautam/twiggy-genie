@@ -188,7 +188,8 @@ class JudgeAgent:
 class OrchestratorAgent:
     def run(self, limit, directory, live=False):
         os.environ.update(DATABASE_URL="sqlite:///" + str(Path(directory)/"qa.db"),
-                          GROQ_API_KEY="", JWT_SECRET_KEY="offline-evaluation-only-" + os.urandom(16).hex())
+                          GROQ_API_KEY="", GEMINI_API_KEY="",
+                          JWT_SECRET_KEY="offline-evaluation-only-" + os.urandom(16).hex())
         memory = MemoryAgent()
         priority = memory.priority()
         verified = VerifierAgent().run()

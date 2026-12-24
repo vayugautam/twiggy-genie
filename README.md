@@ -74,6 +74,8 @@ Note on recorded live failures before fixes: the initial 20B live supplied run h
 
 Genie uses [Groq strict structured outputs](https://console.groq.com/docs/structured-outputs) for GPT-OSS extraction. Render uses `GROQ_MODEL=openai/gpt-oss-120b`. The local default remains `openai/gpt-oss-20b`. MCP calls, cart validation and consent stay in application code.
 
+When `GEMINI_API_KEY` is configured in the app's runtime environment, Gemini can provide structured intent extraction if Groq is unavailable or rate limited. Set `GEMINI_MODEL` to override the default `gemini-2.5-flash`. Provider and model are recorded per chat turn. Gemini is a fallback for availability; a live-Groq evaluation still requires a successful Groq response for each case. Offline evals explicitly disable both provider keys.
+
 On 96e5109, Groq returned HTTP 400 for cases 13 and 20. Both used fallback search, left the cart empty and placed no orders. Both passed a [separate live retest](evals/redesign-retest.json) with positive token counts. The full run remains 38/40. Simulated checkout passed. [MCP Inspector verification](evals/inspector-release.md) covered all 13 tools and validated 16 successful responses against their schemas.
 
 On ed0f558, cases 13 and 27 returned fallback results after HTTP 400 responses. Both passed an [earlier live retest](evals/release-retest.json) with model usage.

@@ -43,6 +43,40 @@ def test_groq_planner_defaults_and_override(monkeypatch):
     assert asyncio.run(interpret("make it two", usage, edit=True))[1] == {"quantity": 2}
 
 
+def test_gemini_fallback_runs_only_after_primary_error(monkeypatch):
+    import asyncio
+    import groq
+    from types import SimpleNamespace as Box
+    import genie
+
+    class Primary:
+        async def __aenter__(self):
+            return Box(chat=Box(completions=self))
+
+        async def __aexit__(self, *args):
+            pass
+
+        async def create(self, **kwargs):
+            raise groq.GroqError("synthetic provider outage")
+
+    monkeypatch.setattr(groq, "AsyncGroq", lambda **kwargs: Primary())
+    monkeypatch.setenv("GROQ_API_KEY", "test")
+    monkeypatch.setenv("GEMINI_API_KEY", "test")
+    calls = []
+
+    async def fallback(message, schema, edit, usage):
+        calls.append((message, edit))
+        usage.update(provider="gemini", model="gemini-test", input_tokens=10, output_tokens=5)
+        return '{"q":"dessert","budget":150}'
+
+    monkeypatch.setattr(genie, "gemini_extract", fallback)
+    usage = {}
+    query, rules = asyncio.run(genie.interpret("dessert under 150", usage))
+    assert query == "dessert" and rules["budget"] == 150
+    assert usage["provider"] == "gemini" and usage["fallback_from"] == "groq"
+    assert calls == [("dessert under 150", False)]
+
+
 def test_real_mcp_consent(tmp_path, monkeypatch):
     engine = create_engine(f"sqlite:///{tmp_path}/test.db")
     monkeypatch.delenv("GROQ_API_KEY", raising=False)
@@ -135,13 +169,15 @@ def test_quantity_schema_retry_is_read_only(monkeypatch):
                        choices=[Box(message=Box(content='{"quantity":-2}'))])
 
     monkeypatch.setenv("GROQ_API_KEY", "test")
+    monkeypatch.delenv("GEMINI_API_KEY", raising=False)
     monkeypatch.setenv("GROQ_MODEL", "custom")
     monkeypatch.setattr(groq, "AsyncGroq", lambda **kwargs: Client())
     usage = {}
     _, edit = asyncio.run(interpret("make it -2", usage, edit=True))
     assert edit == {"quantity": -2}
     assert len(calls) == 2 and "tools" not in calls[1]
-    assert usage == {"tool_retry": True, "input_tokens": 42, "output_tokens": 5}
+    assert usage == {"tool_retry": True, "provider": "groq", "model": "custom",
+                     "input_tokens": 42, "output_tokens": 5}
 
 
 def test_strict_planner_dessert_and_edit(monkeypatch):
@@ -179,13 +215,15 @@ def test_strict_planner_dessert_and_edit(monkeypatch):
                        choices=[Box(message=Box(content=json.dumps(data)))])
 
     monkeypatch.setenv("GROQ_API_KEY", "test")
+    monkeypatch.delenv("GEMINI_API_KEY", raising=False)
     monkeypatch.setattr(groq, "AsyncGroq", lambda **kwargs: Client())
     for model in ("openai/gpt-oss-20b", "openai/gpt-oss-120b"):
         monkeypatch.setenv("GROQ_MODEL", model)
         usage = {}
         q, rules = asyncio.run(interpret("a dessert under 150", usage))
         assert q == "dessert" and rules == {"budget": 150, "min_spice_level": 1, "excluded_allergens": []}
-        assert usage == {"model": model, "input_tokens": 32, "output_tokens": 12}
+        assert usage == {"model": model, "provider": "groq",
+                         "input_tokens": 32, "output_tokens": 12}
         assert asyncio.run(interpret("make it -2", {}, edit=True)) == ("", {"quantity": -2})
         assert calls.count(model) == 2
 
@@ -220,6 +258,7 @@ def test_meal_context_does_not_hide_eligible_food(tmp_path, monkeypatch):
         monkeypatch.setattr(module, "engine", engine)
     monkeypatch.setattr(groq, "AsyncGroq", lambda **kwargs: Client())
     monkeypatch.setenv("GROQ_API_KEY", "test")
+    monkeypatch.delenv("GEMINI_API_KEY", raising=False)
     monkeypatch.setenv("GROQ_MODEL", "openai/gpt-oss-120b")
     with TestClient(main.app) as client:
         profile = {"city": "Mumbai", "diet": "veg", "allergens": ["dairy"]}
@@ -252,6 +291,7 @@ def test_planner_failure_is_logged(monkeypatch, caplog):
             raise groq.BadRequestError("planner unavailable", response=response, body=None)
 
     monkeypatch.setenv("GROQ_API_KEY", "test")
+    monkeypatch.delenv("GEMINI_API_KEY", raising=False)
     monkeypatch.setattr(groq, "AsyncGroq", lambda **kwargs: FailedClient())
     usage = {}
     _, parsed = asyncio.run(interpret("something", usage))
@@ -299,4 +339,54 @@ def test_dish_replacement_and_combined_confirmation(tmp_path, monkeypatch):
         placed = say("yes")
         assert placed["data"]["status"] == "PLACED"
         assert placed["data"]["total"] == 686
+
+
+def test_gemini_error_code_and_missing_usage_metadata(monkeypatch):
+    import asyncio
+    from types import SimpleNamespace as Box
+    from google import genai
+    import genie
+
+    class QuotaError(Exception):
+        code = 429
+
+    class FakeAioModels:
+        def __init__(self, fail=False):
+            self.fail = fail
+
+        async def generate_content(self, **kwargs):
+            if self.fail:
+                raise QuotaError("rate limited")
+            return Box(text='{"q":"dosa","budget":300}', usage_metadata=None)
+
+    class FakeClient:
+        def __init__(self, fail=False):
+            self.closed = False
+            self.aio = Box(models=FakeAioModels(fail), aclose=self._close)
+
+        async def _close(self):
+            self.closed = True
+
+    clients = []
+
+    def make_client(**kwargs):
+        c = FakeClient(fail=len(clients) == 1)
+        clients.append(c)
+        return c
+
+    monkeypatch.delenv("GROQ_API_KEY", raising=False)
+    monkeypatch.setenv("GEMINI_API_KEY", "test-only")
+    monkeypatch.setattr(genai, "Client", make_client)
+
+    usage = {}
+    q, rules = asyncio.run(genie.interpret("dosa under 300", usage))
+    assert q == "dosa" and rules["budget"] == 300
+    assert usage["provider"] == "gemini" and usage["input_tokens"] == 0 and usage["output_tokens"] == 0
+    assert clients[0].closed
+
+    err_usage = {}
+    q2, rules2 = asyncio.run(genie.interpret("dosa", err_usage))
+    assert q2 == "" and rules2 == {}
+    assert err_usage["model_failed"] and err_usage["model_status"] == 429
+    assert clients[1].closed
 

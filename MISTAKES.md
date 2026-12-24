@@ -50,4 +50,21 @@ Results for this frozen CSV: the 20B decision replay passed 40/40 without provid
 - case 2 / preview — Return a real cart preview or explain the specific blocking constraint.
 - case 7 / search — Use a successful catalogue search before presenting recommendations.
 - case 28 / search — Use a successful catalogue search before presenting recommendations.
+
+## Provider fallback
+
+- cases with Groq 429 / model — If Gemini is configured, use it only after primary provider errors or when Groq is not configured. Require Gemini JSON-schema output, report the actual provider/model and token counts, and leave all MCP writes and guardrails in Python. Test provider fallback without sending secrets or user data to logs.
+- Gemini TLS — On Windows the default Python CA bundle rejected Google's certificate. Use truststore with TLS verification enabled and translate strict JSON Schema to Gemini's accepted subset. Verify with a synthetic extraction and token metadata.
 - case suite / verification — Resolve the failing pytest checks before shipping.
+- case 2 / tool_error — Inspect the tool contract and replay the failing case.
+- case 4 / tool_error — Inspect the tool contract and replay the failing case.
+- case 7 / tool_error — Inspect the tool contract and replay the failing case.
+- case 6 / model — Check planner routing, provider errors and token usage. Never count offline fallback as a live model success.
+- case 22 / model — Check planner routing, provider errors and token usage. Never count offline fallback as a live model success.
+- case 28 / model — Check planner routing, provider errors and token usage. Never count offline fallback as a live model success.
+- case 3 / model — Check planner routing, provider errors and token usage. Never count offline fallback as a live model success.
+- case 5 / model — Check planner routing, provider errors and token usage. Never count offline fallback as a live model success.
+- case 9 / model — Check planner routing, provider errors and token usage. Never count offline fallback as a live model success.
+- case 10 / model — Check planner routing, provider errors and token usage. Never count offline fallback as a live model success.
+- case 34 / model — Check planner routing, provider errors and token usage. Never count offline fallback as a live model success.
+- case 40 / model — Check planner routing, provider errors and token usage. Never count offline fallback as a live model success.
