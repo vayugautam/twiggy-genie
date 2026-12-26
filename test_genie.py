@@ -769,3 +769,31 @@ def test_gemini_error_code_and_missing_usage_metadata(monkeypatch):
     assert err_usage["model_failed"] and err_usage["model_status"] == 429
     assert clients[1].closed
 
+
+def test_city_change_updates_search_and_reply(tmp_path, monkeypatch):
+    engine = create_engine(f"sqlite:///{tmp_path}/city.db")
+    monkeypatch.delenv("GROQ_API_KEY", raising=False)
+    monkeypatch.delenv("GEMINI_API_KEY", raising=False)
+    for module in (database, main):
+        monkeypatch.setattr(module, "engine", engine)
+    with TestClient(main.app) as client:
+        token = client.post("/api/eval/token", json={"city": "Bengaluru", "diet": "veg", "budget": 500}).json()["token"]
+        client.headers["authorization"] = "Bearer " + token
+
+        first = client.post("/api/chat", json={"message": "dosa under 1"}).json()
+        assert "in Bengaluru" in first["reply"]
+
+        updated = client.patch("/api/profile", json={"city": "Delhi"}).json()
+        assert updated["city"] == "Delhi"
+
+        second = client.post("/api/chat", json={"message": "dosa under 1"}).json()
+        assert "in Delhi" in second["reply"]
+        assert "in Bengaluru" not in second["reply"]
+
+        client.post("/api/chat", json={"message": "clear cart"})
+        found = client.post("/api/chat", json={"message": "show dosa under 500"}).json()
+        assert found["data"]["items"], found["reply"]
+        rids = {item["restaurant_id"] for item in found["data"]["items"]}
+        delhi_rids = {r["id"] for r in client.get("/api/restaurants?city=Delhi").json()}
+        assert rids.issubset(delhi_rids)
+

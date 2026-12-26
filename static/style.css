@@ -27,6 +27,8 @@ header{height:var(--head);padding:0 max(4%,(100% - 1310px)/2);background:white;b
 #demoTag,.kicker{color:var(--green);font-weight:700;font-size:11px;letter-spacing:.14em}
 #demoTag{letter-spacing:.03em;border-radius:99px;background:var(--mint);padding:8px 14px}
 nav button,#suggest button{border-radius:99px}
+#city{display:inline-flex;align-items:center;gap:6px}
+.city-note{text-align:center;font-size:12px;color:var(--dim);padding:7px 12px;border-top:1px dashed var(--edge);border-bottom:1px dashed var(--edge)}
 #welcome{max-width:1220px;margin:auto;padding:32px 4%;min-height:calc(100svh - var(--head));display:grid;grid-template-columns:1.25fr 1fr;align-items:center;gap:8%}
 .hero,.banner{background:var(--peach);border-radius:32px;overflow:hidden;position:relative}
 .hero{padding:clamp(32px,4vw,65px) 9% 14px;background:radial-gradient(ellipse at 95% 100%,#ffbc86,transparent 65%),#ffe6d0}
@@ -46,22 +48,25 @@ nav button,#suggest button{border-radius:99px}
 .outline,#suggest button,nav button{background:white;border-color:var(--edge)}
 .outline:hover,#suggest button:hover,nav button:hover{background:#fff4ec;border-color:#ecb395}
 #panel{padding:4px 4px 2px}
-.pref-form{display:grid;gap:18px}
+.pref-form{display:grid;gap:15px}
 .modal-sub{font-size:14px;color:var(--dim);margin:-4px 0 2px;line-height:1.45}
-.pref-grid{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.pref-grid{display:grid;grid-template-columns:1fr 1.18fr;align-items:start;gap:14px}
 .field-head{display:flex;align-items:baseline;justify-content:space-between;gap:8px}
 .hint{font-size:12px;font-weight:400;color:var(--dim);margin-top:5px;line-height:1.4}
-.currency-wrap{position:relative;margin-top:6px}
-.currency-wrap span{position:absolute;left:13px;top:50%;transform:translateY(-50%);font-weight:650;color:var(--dim);pointer-events:none}
-.currency-wrap input{margin-top:0;padding-left:28px}
-.budget-presets{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
-.preset-chip{min-height:30px;padding:4px 10px;font-size:12px;border-radius:99px;border:1px solid var(--edge);background:var(--cream);color:var(--ink)}
+.currency-wrap{display:flex;align-items:center;margin-top:6px;border:1px solid #d5d8d0;border-radius:12px;background:white;overflow:hidden;transition:border-color .16s,box-shadow .16s}
+.currency-wrap:hover{border-color:#b5bbb0}
+.currency-wrap:focus-within{border-color:#d96b27;box-shadow:0 0 0 3px #ffdfcd}
+.currency-wrap span{display:inline-flex;align-items:center;justify-content:center;align-self:stretch;padding:0 11px;background:var(--cream);border-right:1px solid var(--edge);font-weight:650;color:var(--dim);pointer-events:none}
+.currency-wrap input:not([type=checkbox]):not([type=radio]){border:0;border-radius:0;margin-top:0;padding:11px 12px;box-shadow:none;min-width:0;flex:1}
+.currency-wrap input:not([type=checkbox]):not([type=radio]):focus-visible{box-shadow:none}
+.budget-presets{display:flex;flex-wrap:wrap;gap:5px;margin-top:8px}
+.preset-chip{min-height:28px;padding:4px 8px;font-size:12px;border-radius:99px;border:1px solid var(--edge);background:var(--cream);color:var(--ink);white-space:nowrap;flex:1}
 .preset-chip:hover{background:#fff4ec;border-color:#ecb395}
 .preset-chip.active{background:var(--mint);border-color:#8dc4aa;color:var(--green)}
-.pref-section{display:grid;gap:9px;border:0;padding:0;margin:0}
+.pref-section{display:grid;gap:8px;border:0;padding:0;margin:0}
 .pref-section legend{font-size:14px;font-weight:600;color:var(--ink);padding:0}
 .diet-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
-.diet-card{position:relative;display:grid;gap:2px;padding:11px 13px;border:1px solid var(--edge);border-radius:14px;background:white;cursor:pointer;transition:border-color .16s,background .16s,box-shadow .16s}
+.diet-card{position:relative;display:grid;gap:2px;padding:10px 12px;border:1px solid var(--edge);border-radius:14px;background:white;cursor:pointer;transition:border-color .16s,background .16s,box-shadow .16s}
 .diet-card:hover{border-color:#c6cdc0;background:#fcfcf9}
 .diet-card input{position:absolute;opacity:0;pointer-events:none}
 .diet-card strong{font-size:14px;font-weight:650;color:var(--ink)}
@@ -153,6 +158,8 @@ nav button,#suggest button{border-radius:99px}
 .failed{color:#99390c}
 .tracker,.review{padding:18px;display:grid;gap:10px}
 .tracker{background:#edf6ee;border-color:#c5dfce}
+.tracker.settled{background:var(--cream);border-color:var(--edge);padding:11px 14px;gap:6px}
+.tracker.settled h3{font-size:15px}
 .stages{display:flex;gap:5px}
 .stages span{background:#cfddd3;height:6px;flex:1;border-radius:8px}
 .stages .done{background:var(--green)}

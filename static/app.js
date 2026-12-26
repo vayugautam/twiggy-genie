@@ -119,8 +119,24 @@ bind($("login"),async()=>{
 },"submit");
 bind($("guest"),async()=>start((await api("eval/token",{})).token));
 const diets={veg:"Vegetarian",nonveg:"Non-veg",jain:"Jain",eggetarian:"Eggetarian"};
+function chevron(){
+  const svg=document.createElementNS("http://www.w3.org/2000/svg","svg");
+  svg.setAttribute("viewBox","0 0 16 16");
+  svg.setAttribute("width","14");
+  svg.setAttribute("height","14");
+  svg.setAttribute("fill","none");
+  svg.setAttribute("aria-hidden","true");
+  const path=document.createElementNS("http://www.w3.org/2000/svg","path");
+  path.setAttribute("d","M4 6l4 4 4-4");
+  path.setAttribute("stroke","currentColor");
+  path.setAttribute("stroke-width","1.75");
+  path.setAttribute("stroke-linecap","round");
+  path.setAttribute("stroke-linejoin","round");
+  svg.append(path);
+  return svg;
+}
 function showProfile(){
-  $("city").textContent=profile.city+" ⌄";
+  $("city").replaceChildren(node("span",profile.city),chevron());
   $("edit").textContent=diets[profile.diet]+" · ₹"+profile.budget+" ✎";
   $("prefs").textContent=profile.allergens.length?"Avoiding "+profile.allergens.join(", ")+" ✎":"Edit preferences";
 }
@@ -134,7 +150,7 @@ async function start(token,onboard=false){
   if(onboard) preferences();
   await refresh();
   for(const order of (await api("orders")).orders.reverse()){
-    if(!finished(order))watch(order);
+    if(!finished(order))watch(order,true);
   }
 }
 function preferences(){
@@ -254,9 +270,14 @@ function preferences(){
 
   modal("Your preferences").append(form);
   bind(form,async()=>{
+    const prevCity=profile.city;
     const data=new FormData(form);
     profile=await api("profile",{...Object.fromEntries(data),budget:Number(data.get("budget")),allergens:data.getAll("allergens")},"PATCH");
     invalidate();showProfile();$("modal").close();await refresh();notice("Preferences updated");
+    if(prevCity&&profile.city!==prevCity&&$("feed").querySelector(".mine,.bot")){
+      $("feed").append(node("div","City changed from "+prevCity+" to "+profile.city+" — replies above are from "+prevCity,"city-note"));
+      scroll();
+    }
   },"submit");
 }
 $("edit").onclick=$("city").onclick=$("prefs").onclick=preferences;
@@ -444,7 +465,7 @@ const trackers=new Map();
 const phases=["PLACED","ACCEPTED","PREPARING","OUT_FOR_DELIVERY","DELIVERED"];
 const phaseText=["Order placed","Restaurant accepted","Preparing your meal","Out for delivery","Delivered"];
 function finished(order){return ["CANCELLED","DELIVERED"].includes(order.status);}
-function watch(order){
+function watch(order,fromStart=false){
   const id=order.order_id;
   if(trackers.has(id))return trackers.get(id)(order);
   const path="orders/"+encodeURIComponent(id);
@@ -452,24 +473,25 @@ function watch(order){
   const live=node("small"), cancel=button("Cancel order",async()=>{
     if(confirm("Cancel this order?"))update(await api(path+"/cancel",{}));
   });
-  card.append(row(status,live),stages,node("div",order.items.map(d=>d.quantity+" × "+d.name).join(", ")+" · ₹"+order.total),
-              row(button("Details",()=>track(id)),cancel));
-  $("intro").hidden=true;
+  const summaryLine=node("div",order.items.map(d=>d.quantity+" × "+d.name).join(", ")+" · ₹"+order.total);
+  const detailsBtn=button("Details",()=>track(id));
+  card.append(row(status,live),stages,summaryLine,row(detailsBtn,cancel));
+  const hasChat=Boolean($("feed").querySelector(".mine,.bot"));
+  if(!fromStart||hasChat)$("intro").hidden=true;
   $("feed").append(card);
-  scroll();
+  if(!fromStart||hasChat)scroll();
   const controller=new AbortController();
   function update(current){
     if(controller.signal.aborted)return;
     const phase=phases.indexOf(current.status);
+    const done=finished(current);
+    card.classList.toggle("settled",done);
     status.textContent=phaseText[phase]||"Order cancelled";
-    stages.hidden=phase<0;
+    stages.hidden=done||phase<0;
     stages.replaceChildren(...phases.map((_,i)=>node("span",null,i<=phase?"done":"")));
     cancel.hidden=phase<0||phase>1;
-    live.textContent=finished(current)?"Complete":"● Live";
-    if(finished(current)){
-      controller.abort();
-      if(current.status==="DELIVERED")card.append(button("See new picks",()=>$("more").click()));
-    }
+    live.textContent=done?"Complete":"● Live";
+    if(done) controller.abort();
   }
   trackers.set(id,update);
   update(order);
@@ -498,7 +520,7 @@ function traceView(){
     if(!steps.has(step)){
       const label=node("strong",tool.replaceAll("_"," "));
       const state=node("span");
-      details.append(row(label,node("code",tool),state));
+      details.append(row(label,state));
       steps.set(step,state);
     }
     const state=steps.get(step), pending=event.type==="tool_start";
