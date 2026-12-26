@@ -791,7 +791,7 @@ def test_city_change_updates_search_and_reply(tmp_path, monkeypatch):
         assert "in Bengaluru" not in second["reply"]
 
         client.post("/api/chat", json={"message": "clear cart"})
-        found = client.post("/api/chat", json={"message": "show dosa under 500"}).json()
+        found = client.post("/api/chat", json={"message": "show pav bhaji under 500"}).json()
         assert found["data"]["items"], found["reply"]
         rids = {item["restaurant_id"] for item in found["data"]["items"]}
         delhi_rids = {r["id"] for r in client.get("/api/restaurants?city=Delhi").json()}
