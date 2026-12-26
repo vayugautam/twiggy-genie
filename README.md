@@ -29,6 +29,8 @@ Invoke-RestMethod -Headers $headers -Uri "$base/api/cart"
 
 Supply the value of `$headers.Authorization` privately in your client. Discover tools, call get_menu for R001, add_to_cart with D0001 and preview_order. Obtain explicit approval before calling place_order with the returned confirmation_id. If extra_confirmation_required is true, obtain a second approval and use the new ID. External clients are responsible for collecting consent. Genie tracks its own confirmation state.
 
+Tools: search_restaurants, get_menu, add_to_cart, update_cart_item, replace_cart_item, remove_from_cart, clear_cart, view_cart, preview_order, place_order, list_orders, track_order, cancel_order.
+
 ## Local development
 
 Use Python 3.14. Keep the original 1797832421911-twiggy_genie_v1.zip in the project root or set TWIGGY_ZIP. The archive is excluded from Git because redistribution terms are unclear.
@@ -60,8 +62,8 @@ Publish the code without the ZIP, .env or database. Create a Render Blueprint fr
 
 | Suite | Mode / Model | Passed | Constraint violations | Avg tools | Mean latency | P95 latency | Tokens | Cost | Retries | Report |
 |---|---|---:|---:|---:|---:|---:|---:|---:|---:|---|
-| Supplied intents (40) | Offline (providers blocked) | 40/40 | 0 | 1.23 (49 total) | 139 ms | 261 ms | 0 | ₹0 | 0 | [results.json](evals/results.json) |
-| Supplied intents (40) | Local live, Groq 120B (partial; resumed once, stopped at case 6 on HTTP 429) | 5/40 (5 model responses) | 0 | 1.60 (8 total) | 898 ms model | 1,682 ms model | 3,683 | N/A | 0 retries / 2 rate-limit errors | [live-local-openai-gpt-oss-120b.json](evals/live-local-openai-gpt-oss-120b.json) |
+| Supplied intents (40) | Offline (providers blocked) | 40/40 | 0 | 1.23 (49 total) | 140 ms | 232 ms | 0 | ₹0 | 0 | [results.json](evals/results.json) |
+| Supplied intents (40) | Local live, Groq 120B (partial) | 5/40 (5 model responses) | 0 | — | — | — | 3,683 | N/A | 2 rate-limit errors | [live-local-openai-gpt-oss-120b.json](evals/live-local-openai-gpt-oss-120b.json) |
 | Supplied intents (40) | Local live, Groq 20B (commit `3309f778`, dirty worktree) | 0/40 (40 provider failures) | 0 | 1.23 (49 total) | 314 ms | 419 ms | 0 | N/A | 0 fallback / 0 rate-limit | [live-local-openai-gpt-oss-20b.json](evals/live-local-openai-gpt-oss-20b.json) |
 | Supplied intents (40) | Local live, Groq 120B comparison (same commit) | 36/40 | 0 | 1.23 (49 total) | 938 ms | 1,527 ms | 23,211 | N/A | 0 fallback / 0 rate-limit | [live-local-openai-gpt-oss-120b.json](evals/live-local-openai-gpt-oss-120b.json) |
 | Supplied intents (40) | Live baseline (`openai/gpt-oss-20b`) | 15/40 | 0 | 1.23 | 1230 ms | 1773 ms | 6,642 | N/A | 0 | [live-before.json](evals/live-before.json) |
@@ -116,3 +118,9 @@ Run `python smoke.py https://twiggy-genie-02ql.onrender.com` for the hosted chec
 ## Limits
 
 The demo uses one server process. Conversation state expires on restart. The persistent database holds accounts, profiles, carts and order history. Free hosting may need time to wake up. Tables are created on startup. Versioned migrations, rate limiting and automatic cleanup of expired evaluator accounts remain future work. Menu flags come from the dataset and cannot establish real-world allergy safety.
+
+## Known limitations
+
+- **100 requests/day Groq quota.** The organization's `openai/gpt-oss-120b` on-demand tier is limited to 100 model requests per day. Once the limit is reached the planner returns HTTP 429 and the evaluator stops rather than retrying blindly; the live-local report is then marked partial. See `evals/live-local-openai-gpt-oss-120b.json` (5/40 model responses, 2 rate-limit errors).
+- **Earlier search filters carry into later searches.** Active cart constraints (budget, diet, allergens, spice, ETA) merge into subsequent search requests in the same conversation. Clear the cart or change preferences before a fresh search if you want different filters.
+- **Expired-preview message is unclear.** When a confirmation ID has expired, `place_order` returns `CONFIRMATION_EXPIRED`; the UI surfaces this as a generic error rather than a dedicated "preview again" prompt.
