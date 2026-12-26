@@ -6,17 +6,15 @@ button,input,select,textarea{font:inherit;color:inherit}
 button{background:transparent;cursor:pointer;font-weight:600;font-size:14px;border:1px solid transparent;border-radius:14px;padding:10px 14px;min-height:42px;transition:background .16s}
 button:hover{background:#0001}
 button:disabled{cursor:wait;opacity:.55}
-:focus-visible{outline:3px solid #eb802f;outline-offset:2px}
-.primary,#send{background:var(--red);color:white}
-.primary:hover,#send:hover{background:#a7320c}
-.outline,#suggest button,nav button{background:white;border-color:var(--edge)}
-.outline:hover,#suggest button:hover,nav button:hover{background:#fff4ec;border-color:#ecb395}
-input:not([type=checkbox]),select,textarea{display:block;border:1px solid #d7dad3;margin-top:6px;width:100%;background:white;border-radius:12px;padding:12px;font-weight:400;font-size:16px}
-input[type=checkbox]{accent-color:var(--green)}
-label{font-size:14px;font-weight:600}
+button:focus-visible,summary:focus-visible,a:focus-visible{outline:3px solid #eb802f;outline-offset:2px}
+input:not([type=checkbox]):not([type=radio]),select,textarea{display:block;border:1px solid #d5d8d0;margin-top:6px;width:100%;background:white;border-radius:12px;padding:11px 13px;font-weight:400;font-size:15px;transition:border-color .16s,box-shadow .16s}
+input:not([type=checkbox]):not([type=radio]):hover,select:hover,textarea:hover{border-color:#b5bbb0}
+input:not([type=checkbox]):not([type=radio]):focus-visible,select:focus-visible,textarea:focus-visible{outline:none;border-color:#d96b27;box-shadow:0 0 0 3px #ffdfcd}
+input[type=checkbox],input[type=radio]{accent-color:var(--green)}
+label{font-size:14px;font-weight:600;color:var(--ink)}
 h1,h2,h3,p{margin:0}
-h1,h2,h3{line-height:1.08;letter-spacing:-.05em}
-h1{font-size:clamp(54px,6.6vw,95px);line-height:.98}
+h1{line-height:.98;letter-spacing:-.04em;font-size:clamp(54px,6.6vw,95px)}
+h2,h3{line-height:1.15;letter-spacing:-.025em}
 h1 i,.brand i{font-family:Georgia,serif;color:var(--red);font-weight:600}
 h2{font-size:24px}
 p{color:var(--dim)}
@@ -43,6 +41,44 @@ nav button,#suggest button{border-radius:99px}
 #login h2{font-size:35px}
 #login p{margin:-5px 0 8px}
 #login button{min-height:48px}
+.primary,#send{background:var(--red);color:white;box-shadow:0 2px 8px #c8421526}
+.primary:hover,#send:hover{background:#a7320c}
+.outline,#suggest button,nav button{background:white;border-color:var(--edge)}
+.outline:hover,#suggest button:hover,nav button:hover{background:#fff4ec;border-color:#ecb395}
+#panel{padding:4px 4px 2px}
+.pref-form{display:grid;gap:18px}
+.modal-sub{font-size:14px;color:var(--dim);margin:-4px 0 2px;line-height:1.45}
+.pref-grid{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.field-head{display:flex;align-items:baseline;justify-content:space-between;gap:8px}
+.hint{font-size:12px;font-weight:400;color:var(--dim);margin-top:5px;line-height:1.4}
+.currency-wrap{position:relative;margin-top:6px}
+.currency-wrap span{position:absolute;left:13px;top:50%;transform:translateY(-50%);font-weight:650;color:var(--dim);pointer-events:none}
+.currency-wrap input{margin-top:0;padding-left:28px}
+.budget-presets{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.preset-chip{min-height:30px;padding:4px 10px;font-size:12px;border-radius:99px;border:1px solid var(--edge);background:var(--cream);color:var(--ink)}
+.preset-chip:hover{background:#fff4ec;border-color:#ecb395}
+.preset-chip.active{background:var(--mint);border-color:#8dc4aa;color:var(--green)}
+.pref-section{display:grid;gap:9px;border:0;padding:0;margin:0}
+.pref-section legend{font-size:14px;font-weight:600;color:var(--ink);padding:0}
+.diet-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.diet-card{position:relative;display:grid;gap:2px;padding:11px 13px;border:1px solid var(--edge);border-radius:14px;background:white;cursor:pointer;transition:border-color .16s,background .16s,box-shadow .16s}
+.diet-card:hover{border-color:#c6cdc0;background:#fcfcf9}
+.diet-card input{position:absolute;opacity:0;pointer-events:none}
+.diet-card strong{font-size:14px;font-weight:650;color:var(--ink)}
+.diet-card small{font-size:12px;font-weight:400;color:var(--dim)}
+.diet-card.selected,.diet-card:has(input:checked){background:var(--mint);border-color:var(--green);box-shadow:0 0 0 1px var(--green)}
+.diet-card.selected strong,.diet-card:has(input:checked) strong{color:var(--green)}
+.diet-card:has(input:focus-visible){box-shadow:0 0 0 3px #ffdfcd;border-color:#d96b27}
+.allergen-grid{display:flex;flex-wrap:wrap;gap:8px}
+.allergen-chip{position:relative;display:inline-flex;align-items:center;gap:7px;padding:8px 13px;border:1px solid var(--edge);border-radius:99px;background:white;font-size:13px;font-weight:550;cursor:pointer;transition:border-color .16s,background .16s,color .16s}
+.allergen-chip:hover{border-color:#c6cdc0;background:#fcfcf9}
+.allergen-chip input{width:15px;height:15px;margin:0;cursor:pointer}
+.allergen-chip.selected,.allergen-chip:has(input:checked){background:#fff3ed;border-color:#df8d6b;color:#9b2f0b}
+.allergen-chip:has(input:focus-visible){box-shadow:0 0 0 3px #ffdfcd;border-color:#d96b27}
+.modal-actions{display:flex;align-items:center;justify-content:flex-end;gap:10px;padding-top:14px;border-top:1px solid var(--edge);margin-top:2px}
+.modal-actions .primary{flex:1}
+.review-note{padding:11px 13px;border-radius:12px;background:var(--cream);border:1px solid var(--edge);font-size:13px;color:var(--ink)}
+.review-warn{padding:10px 13px;border-radius:12px;background:#fff4ec;border:1px solid #f0c0a5;color:#9b2f0b;font-size:13px;font-weight:600}
 #switchAuth{color:var(--green);margin:-9px 0}
 #login small,.conversation>small{text-align:center}
 .or{display:flex;align-items:center;gap:12px;font-size:14px;color:var(--dim)}
@@ -121,11 +157,25 @@ nav button,#suggest button{border-radius:99px}
 .stages span{background:#cfddd3;height:6px;flex:1;border-radius:8px}
 .stages .done{background:var(--green)}
 .tracker button{justify-self:start}
+.issue-card{display:grid;grid-template-columns:48px minmax(0,1fr) auto;align-items:center;gap:13px;max-width:580px;padding:15px 17px;border:1px solid #dfd5c4;border-radius:13px 22px 22px 13px;background:#fffdf8;animation:issue-in .38s cubic-bezier(.2,.8,.2,1) both;position:relative;overflow:hidden}
+.issue-card:before{content:"";position:absolute;left:0;top:12px;bottom:12px;width:3px;background:#d9a43e;border-radius:0 4px 4px 0}
+.issue-icon{width:44px;height:44px;display:grid;place-items:center;border-radius:50%;background:#fff0ce;color:#805400;font:700 23px/1 Georgia,serif;animation:issue-icon-in .45s .08s both}
+.issue-budget-exceeded .issue-icon{background:#ffeed5}
+.issue-spice-mismatch .issue-icon{background:#dff1e4;color:#125743}
+.issue-allergen-conflict .issue-icon,.issue-diet-violation .issue-icon{background:#f7e8e3;color:#963e27}
+.issue-copy strong{font-size:14px;letter-spacing:-.015em}
+.issue-copy p{font-size:13px;line-height:1.4;margin-top:3px;max-width:36ch}
+.issue-action{background:white;border:1px solid #e7dcc7;border-radius:9px;white-space:nowrap;font-size:12px;min-height:36px;padding:7px 10px}
+.issue-action:hover{background:#fff2d8}
+@keyframes issue-in{from{opacity:0;transform:translateY(8px) scale(.985)}to{opacity:1;transform:translateY(0) scale(1)}}
+@keyframes issue-icon-in{0%{transform:scale(.65) rotate(-12deg)}65%{transform:scale(1.08) rotate(4deg)}100%{transform:scale(1) rotate(0)}}
 #cartOpen,#bagClose{display:none}
-dialog{width:min(94%,510px);border:0;border-radius:24px;color:inherit;max-height:86dvh;padding:22px}
+dialog{width:min(94%,540px);border:1px solid var(--edge);border-radius:24px;color:inherit;max-height:88dvh;padding:24px 26px;box-shadow:0 24px 64px #152b232e}
 dialog[open]{display:flex;flex-direction:column;overflow:hidden}
-dialog::backdrop,#shade{background:#152b2366}
-.modal-header{padding-bottom:14px}
+dialog::backdrop,#shade{background:#152b2366;backdrop-filter:blur(2px)}
+.modal-header{padding-bottom:14px;margin-bottom:16px;border-bottom:1px solid var(--edge)}
+#close{width:36px;height:36px;min-height:36px;padding:0;border-radius:50%;background:var(--cream);border:1px solid var(--edge)}
+#close:hover{background:#fff4ec;border-color:#ecb395}
 fieldset{min-width:0;border:1px solid var(--edge);border-radius:14px}
 fieldset label{display:inline-block;margin:6px}
 #toast{position:fixed;bottom:26px;left:50%;transform:translateX(-50%);width:max-content;max-width:90vw;padding:12px 20px;border-radius:14px;background:var(--ink);color:white;z-index:8}
@@ -161,7 +211,14 @@ nav{gap:2px}nav button{padding:6px 9px;font-size:12px}
 #composer button{padding:6px 10px}
 }
 @media(max-width:530px){
+.issue-card{grid-template-columns:40px minmax(0,1fr);gap:10px;padding:13px 14px}
+.issue-icon{width:38px;height:38px}
+.issue-action{grid-column:2;justify-self:start}
 .tiles{grid-template-columns:minmax(0,1fr)}
+.pref-grid{grid-template-columns:1fr}
+dialog{padding:20px 18px}
+.modal-actions{flex-direction:column-reverse}
+.modal-actions button{width:100%}
 .tile{gap:4px;padding:14px}
 .tile .row:last-child{padding-top:3px}
 .banner h1{font-size:clamp(24px,6.8vw,35px)}

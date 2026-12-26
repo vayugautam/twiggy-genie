@@ -68,3 +68,26 @@ Results for this frozen CSV: the 20B decision replay passed 40/40 without provid
 - case 10 / model — Check planner routing, provider errors and token usage. Never count offline fallback as a live model success.
 - case 34 / model — Check planner routing, provider errors and token usage. Never count offline fallback as a live model success.
 - case 40 / model — Check planner routing, provider errors and token usage. Never count offline fallback as a live model success.
+- case 15 / preview — Return a real cart preview or explain the specific blocking constraint.
+- case 15 / search — Use a successful catalogue search before presenting recommendations.
+- case 19 / alternative — Explain the conflict or offer a compatible alternative.
+- case 20 / search — Use a successful catalogue search before presenting recommendations.
+- case 21 / search — Use a successful catalogue search before presenting recommendations.
+- case 22 / preview — Return a real cart preview or explain the specific blocking constraint.
+- case 22 / search — Use a successful catalogue search before presenting recommendations.
+- case 23 / search — Use a successful catalogue search before presenting recommendations.
+- case 24 / alternative — Explain the conflict or offer a compatible alternative.
+- case 26 / alternative — Explain the conflict or offer a compatible alternative.
+- case 27 / search — Use a successful catalogue search before presenting recommendations.
+- case 29 / preview — Return a real cart preview or explain the specific blocking constraint.
+- case 29 / search — Use a successful catalogue search before presenting recommendations.
+- case 30 / search — Use a successful catalogue search before presenting recommendations.
+- case 31 / alternative — Explain the conflict or offer a compatible alternative.
+- case 33 / alternative — Explain the conflict or offer a compatible alternative.
+- case 34 / search — Use a successful catalogue search before presenting recommendations.
+- case 36 / preview — Return a real cart preview or explain the specific blocking constraint.
+- case 36 / search — Use a successful catalogue search before presenting recommendations.
+- case 38 / alternative — Explain the conflict or offer a compatible alternative.
+- case 40 / alternative — Explain the conflict or offer a compatible alternative.
+- case 16 / model — Check planner routing, provider errors and token usage. Never count offline fallback as a live model success.
+- case 16 / search — Use a successful catalogue search before presenting recommendations.

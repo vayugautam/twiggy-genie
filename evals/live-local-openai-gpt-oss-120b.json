@@ -1,0 +1,228 @@
+{
+  "summary": {
+    "verified": true,
+    "checkout_errors": [],
+    "mode": "live-local",
+    "count": 5,
+    "requested_count": 40,
+    "passed": 5,
+    "partial": true,
+    "constraint_violations": 0,
+    "average_tools": 1.6,
+    "average_ms": 2595,
+    "p95_ms": 6989,
+    "tokens": 3683,
+    "cost_inr": null,
+    "endpoint": "local TestClient",
+    "model_responses": 5,
+    "model": [
+      "openai/gpt-oss-120b"
+    ],
+    "provider_fallbacks": 2,
+    "rate_limit_errors": 2,
+    "rate_limit_retries": 0,
+    "total_tool_calls": 8,
+    "mean_model_latency_ms": 898,
+    "p95_model_latency_ms": 1682,
+    "mean_pacing_delay_ms": 4810,
+    "total_pacing_delay_ms": 33671,
+    "rate_limit_events": [
+      {
+        "id": 3,
+        "status": 429,
+        "message": "Rate limit reached for model `openai/gpt-oss-120b` in organization `[redacted]` service tier `on_demand` on requests per day (RPD): Limit 100, Used 100, Requested 1. Please try again in 14m24s. Need more tokens? Upgrade to Dev Tier today at https://console.groq.com/settings/billing",
+        "headers": {
+          "retry-after": "864",
+          "x-ratelimit-limit-requests": "100",
+          "x-ratelimit-remaining-requests": "0",
+          "x-ratelimit-reset-requests": "24h0m0s"
+        },
+        "model_latency_ms": 122,
+        "pacing_delay_ms": 6708
+      },
+      {
+        "id": 6,
+        "status": 429,
+        "message": "Rate limit reached for model `openai/gpt-oss-120b` in organization `[redacted]` service tier `on_demand` on requests per day (RPD): Limit 100, Used 100, Requested 1. Please try again in 14m24s. Need more tokens? Upgrade to Dev Tier today at https://console.groq.com/settings/billing",
+        "headers": {
+          "retry-after": "864",
+          "x-ratelimit-limit-requests": "100",
+          "x-ratelimit-remaining-requests": "0",
+          "x-ratelimit-reset-requests": "24h0m0s"
+        },
+        "fallback_provider": "deterministic",
+        "model_latency_ms": 267,
+        "pacing_delay_ms": 7092
+      }
+    ],
+    "failures": [],
+    "remaining_case_ids": [
+      6,
+      7,
+      8,
+      9,
+      10,
+      11,
+      12,
+      13,
+      14,
+      15,
+      16,
+      17,
+      18,
+      19,
+      20,
+      21,
+      22,
+      23,
+      24,
+      25,
+      26,
+      27,
+      28,
+      29,
+      30,
+      31,
+      32,
+      33,
+      34,
+      35,
+      36,
+      37,
+      38,
+      39,
+      40
+    ],
+    "stop_reason": "rate_limited",
+    "requested_model": "openai/gpt-oss-120b",
+    "commit": "3309f778e8faeb467e8e7d642b1fa661535d103b",
+    "working_tree_dirty": true
+  },
+  "results": [
+    {
+      "id": 1,
+      "errors": [],
+      "state": {
+        "cart_count": 1,
+        "total": 272,
+        "orders": 0,
+        "preview": true,
+        "returned_items": 1
+      },
+      "model_latency_ms": 1682,
+      "pacing_delay_ms": 0,
+      "tools": [
+        "search_restaurants",
+        "add_to_cart",
+        "preview_order"
+      ],
+      "usage": {
+        "input_tokens": 439,
+        "output_tokens": 432,
+        "model_latency_ms": 1682,
+        "provider": "groq",
+        "model": "openai/gpt-oss-120b"
+      },
+      "ms": 2988
+    },
+    {
+      "id": 2,
+      "errors": [],
+      "state": {
+        "cart_count": 1,
+        "total": 483,
+        "orders": 0,
+        "preview": true,
+        "returned_items": 1
+      },
+      "model_latency_ms": 662,
+      "pacing_delay_ms": 5643,
+      "tools": [
+        "search_restaurants",
+        "add_to_cart",
+        "preview_order"
+      ],
+      "usage": {
+        "input_tokens": 427,
+        "output_tokens": 297,
+        "pacing_delay_ms": 5643,
+        "model_latency_ms": 662,
+        "provider": "groq",
+        "model": "openai/gpt-oss-120b"
+      },
+      "ms": 6989
+    },
+    {
+      "id": 3,
+      "errors": [],
+      "state": {
+        "cart_count": 0,
+        "total": 0,
+        "orders": 0,
+        "preview": false,
+        "returned_items": 0
+      },
+      "model_latency_ms": 919,
+      "pacing_delay_ms": 0,
+      "tools": [
+        "search_restaurants"
+      ],
+      "usage": {
+        "input_tokens": 425,
+        "output_tokens": 328,
+        "model_latency_ms": 919,
+        "provider": "groq",
+        "model": "openai/gpt-oss-120b"
+      },
+      "ms": 1457
+    },
+    {
+      "id": 4,
+      "errors": [],
+      "state": {
+        "cart_count": 0,
+        "total": 0,
+        "orders": 0,
+        "preview": false,
+        "returned_items": 0
+      },
+      "model_latency_ms": 522,
+      "pacing_delay_ms": 6893,
+      "tools": [],
+      "usage": {
+        "input_tokens": 422,
+        "output_tokens": 169,
+        "pacing_delay_ms": 6893,
+        "model_latency_ms": 522,
+        "provider": "groq",
+        "model": "openai/gpt-oss-120b"
+      },
+      "ms": 652
+    },
+    {
+      "id": 5,
+      "errors": [],
+      "state": {
+        "cart_count": 0,
+        "total": 0,
+        "orders": 0,
+        "preview": false,
+        "returned_items": 0
+      },
+      "model_latency_ms": 704,
+      "pacing_delay_ms": 7335,
+      "tools": [
+        "search_restaurants"
+      ],
+      "usage": {
+        "input_tokens": 431,
+        "output_tokens": 313,
+        "pacing_delay_ms": 7335,
+        "model_latency_ms": 704,
+        "provider": "groq",
+        "model": "openai/gpt-oss-120b"
+      },
+      "ms": 890
+    }
+  ]
+}

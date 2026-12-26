@@ -6,6 +6,7 @@ import logging
 import os
 import re
 import ssl
+import threading
 from collections import OrderedDict
 from time import perf_counter
 
@@ -15,6 +16,45 @@ from mcp_tools import connect, endpoint, lifespan
 logger = logging.getLogger(__name__)
 _sessions = OrderedDict()
 _locks = [asyncio.Lock() for _ in range(64)]
+_eval_pacing_lock = threading.Lock()
+_eval_pacing_interval = 0.0
+_eval_next_model_request = 0.0
+_eval_metrics_enabled = False
+
+
+def configure_eval_pacing(interval_seconds, *, enabled=False):
+    global _eval_metrics_enabled, _eval_pacing_interval, _eval_next_model_request
+    with _eval_pacing_lock:
+        _eval_pacing_interval = max(0.0, float(interval_seconds))
+        _eval_next_model_request = 0.0
+        _eval_metrics_enabled = enabled
+
+
+async def _pace_eval_model_request(usage):
+    global _eval_next_model_request
+    with _eval_pacing_lock:
+        if not _eval_metrics_enabled:
+            return
+        now = perf_counter()
+        delay = max(0.0, _eval_next_model_request - now)
+        _eval_next_model_request = max(now, _eval_next_model_request) + _eval_pacing_interval
+    if delay:
+        await asyncio.sleep(delay)
+        usage["pacing_delay_ms"] = usage.get("pacing_delay_ms", 0) + round(delay * 1000)
+
+
+async def _groq_request(client, usage, **kwargs):
+    await _pace_eval_model_request(usage)
+    with _eval_pacing_lock:
+        measure = _eval_metrics_enabled
+    started = perf_counter()
+    try:
+        return await client.chat.completions.create(**kwargs)
+    finally:
+        if measure:
+            usage["model_latency_ms"] = usage.get("model_latency_ms", 0) + round(
+                (perf_counter() - started) * 1000
+            )
 
 
 CONSTRAINT_KEYS = (
@@ -70,10 +110,17 @@ def approved(message):
 
 
 COUNTS = dict(zip("one two three four five six seven eight nine ten eleven twelve".split(), range(1, 13)))
+COUNTS.update({"ek": 1, "do": 2, "teen": 3, "char": 4, "chaar": 4, "paanch": 5})
 COUNT = r"(?:-?\d+|" + "|".join(COUNTS) + r")"
 
 
 def requested_count(text):
+    hindi_prefix = re.match(
+        r"^(ek|do|teen|char|chaar|paanch)\b(?=.*\b(?:add|order|mangwa\w*|buy|take)\b)",
+        text,
+    )
+    if hindi_prefix:
+        return COUNTS[hindi_prefix[1]]
     match = re.search(
         r"\b(?:make (?:it|that)|set|(?:change|update)(?:\s+(?:it|that|quantity))?\s+to|order|add|for|get me|buy|take|i want)\s+(" + COUNT + r")\b",
         text,
@@ -136,9 +183,69 @@ def catalogue_term(value):
     normalized = re.sub(r"\b(?:gluten|dairy)[ -]free\b", "", value.casefold())
     words = re.findall(r"\w+", normalized)
     context = {"a", "an", "some", "something", "nice", "light", "healthy", "spicy",
-               "veg", "vegetarian", "nonveg", "non", "jain", "food", "dish", "meal",
+               "unknown", "veg", "vegetarian", "nonveg", "non", "jain", "food", "dish", "meal",
                "breakfast", "lunch", "dinner"}
     return "" if all(w in context for w in words) else value.strip()
+
+
+def query_is_grounded(query, text):
+    query_words = re.findall(r"\w+", query.casefold())
+    text_words = re.findall(r"\w+", text.casefold())
+    return bool(query_words) and any(
+        text_words[index:index + len(query_words)] == query_words
+        for index in range(len(text_words) - len(query_words) + 1)
+    )
+
+
+def _redact_groq_error_body(value):
+    if isinstance(value, dict):
+        redacted = {}
+        for key, item in value.items():
+            name = re.sub(r"[^a-z0-9]+", "_", str(key).casefold()).strip("_")
+            sensitive = bool(re.search(
+                r"(?:^|_)(?:api_)?key(?:_|$)|(?:^|_)(?:access_|refresh_)?token(?:_|$)|"
+                r"(?:^|_)(?:client_)?secret(?:_|$)|authorization|password",
+                name,
+            ))
+            redacted[key] = "[REDACTED]" if sensitive else _redact_groq_error_body(item)
+        return redacted
+    if isinstance(value, list):
+        return [_redact_groq_error_body(item) for item in value]
+    if isinstance(value, str):
+        value = re.sub(r"(?i)\b(?:gsk_|AIza)[A-Za-z0-9_-]+", "[REDACTED]", value)
+        value = re.sub(r"(?i)\bBearer\s+\S+", "Bearer [REDACTED]", value)
+        return re.sub(
+            r"(?i)(api[_-]?key|authorization|access[_-]?token|secret|password)\s*[:=]\s*"
+            r"(['\"]?)[^,\s}\"']+",
+            r"\1=\2[REDACTED]",
+            value,
+        )
+    return value
+
+
+def _rate_limit_headers(response):
+    if response is None:
+        return {}
+    return {
+        key.lower(): value for key, value in response.headers.items()
+        if key.lower().startswith("x-ratelimit-")
+        or key.lower() in {"retry-after", "retry-after-ms", "ratelimit-limit",
+                           "ratelimit-remaining", "ratelimit-reset"}
+    }
+
+
+def _deterministic_fallback(message, usage, edit):
+    usage.update(
+        provider="deterministic",
+        model="deterministic",
+        input_tokens=0,
+        output_tokens=0,
+        fallback_requires_selection=True,
+    )
+    if edit:
+        count = requested_count(message)
+        return "", {"quantity": count if count is not None else 0}
+    return parse(message)
 
 
 def strict_extraction(schema, edit):
@@ -172,6 +279,10 @@ async def gemini_extract(message, schema, edit, usage):
     http_options = types.HttpOptions(async_client_args={
         "verify": truststore.SSLContext(ssl.PROTOCOL_TLS_CLIENT)})
     client = genai.Client(api_key=os.environ["GEMINI_API_KEY"], http_options=http_options)
+    await _pace_eval_model_request(usage)
+    with _eval_pacing_lock:
+        measure = _eval_metrics_enabled
+    started = perf_counter()
     try:
         response = await client.aio.models.generate_content(
             model=os.getenv("GEMINI_MODEL", "gemini-2.5-flash"),
@@ -185,6 +296,10 @@ async def gemini_extract(message, schema, edit, usage):
         aclose = getattr(client.aio, "aclose", None)
         if aclose:
             await aclose()
+        if measure:
+            usage["model_latency_ms"] = usage.get("model_latency_ms", 0) + round(
+                (perf_counter() - started) * 1000
+            )
     meta = response.usage_metadata
     usage.update(model=os.getenv("GEMINI_MODEL", "gemini-2.5-flash"),
                  provider="gemini",
@@ -208,7 +323,7 @@ async def interpret(message, usage, *, edit=False):
         if edit:
             schema = {"type":"object", "properties":{"quantity":count_schema},
                       "required":["quantity"], "additionalProperties":False}
-        model_id = os.getenv("GROQ_MODEL", "openai/gpt-oss-20b")
+        model_id = os.getenv("GROQ_MODEL", "openai/gpt-oss-120b")
         strict = model_id in {"openai/gpt-oss-20b", "openai/gpt-oss-120b"}
         if edit:
             prompt = ("Extract the requested cart quantity literally, including negatives and fractions. "
@@ -228,36 +343,96 @@ async def interpret(message, usage, *, edit=False):
             result = None
         else:
             try:
-                async with AsyncGroq(timeout=8, max_retries=0) as model:
+                async with AsyncGroq(timeout=5, max_retries=0) as model:
                     if strict:
-                        result = await model.chat.completions.create(
-                            model=model_id, temperature=0,
-                            response_format=strict_extraction(schema, edit), messages=messages)
+                        try:
+                            result = await _groq_request(model, usage,
+                                model=model_id, temperature=0, max_completion_tokens=512,
+                                response_format=strict_extraction(schema, edit), messages=messages)
+                        except BadRequestError as first_error:
+                            body = getattr(first_error, "body", None)
+                            error = body.get("error", {}) if isinstance(body, dict) else {}
+                            if error.get("code") != "json_validate_failed":
+                                raise
+                            logger.warning(
+                                "Groq planner error body: %s",
+                                json.dumps(_redact_groq_error_body(body), ensure_ascii=True, default=str),
+                            )
+                            usage["structured_retry"] = True
+                            retry_messages = [
+                                {"role": "system", "content": prompt
+                                 + " Return a JSON object matching this schema: "
+                                 + json.dumps(schema)},
+                                messages[1],
+                            ]
+                            result = await _groq_request(model, usage,
+                                model=model_id, temperature=0, max_completion_tokens=512,
+                                response_format={"type": "json_object"}, messages=retry_messages)
                         raw = result.choices[0].message.content
                     else:
                         tool = {"name": "parse_quantity" if edit else "search_restaurants",
                                 "description": "Read requested count" if edit else "Filter menu",
                                 "parameters": schema}
                         try:
-                            result = await model.chat.completions.create(
+                            result = await _groq_request(model, usage,
                                 model=model_id, temperature=0, messages=messages, tool_choice="required",
                                 tools=[{"type": "function", "function": tool}])
                             raw = result.choices[0].message.tool_calls[0].function.arguments
                         except BadRequestError:
                             usage["tool_retry"] = True
-                            result = await model.chat.completions.create(
+                            result = await _groq_request(model, usage,
                                 model=model_id, temperature=0, response_format={"type": "json_object"},
                                 messages=[{"role": "system", "content": prompt
                                            + " Return a JSON object matching this schema: " + json.dumps(schema)},
                                           messages[1]])
                             raw = result.choices[0].message.content
             except GroqError as primary_error:
-                if not os.getenv("GEMINI_API_KEY"):
+                body = getattr(primary_error, "body", None)
+                logger.warning(
+                    "Groq planner error body: %s",
+                    json.dumps(_redact_groq_error_body(body), ensure_ascii=True, default=str)
+                    if body is not None else "<empty>",
+                )
+                status = getattr(primary_error, "status_code", None)
+                if status == 429:
+                    error = body.get("error", {}) if isinstance(body, dict) else {}
+                    response = getattr(primary_error, "response", None)
+                    usage.update(
+                        model_status=429,
+                        provider_error_code=error.get("code"),
+                        provider_error_message=_redact_groq_error_body(
+                            error.get("message", str(primary_error))
+                        ),
+                        rate_limit_headers=_rate_limit_headers(response),
+                        fallback_from="groq",
+                    )
+                    logger.warning(
+                        "Groq rate-limit headers: %s",
+                        json.dumps(usage["rate_limit_headers"], sort_keys=True),
+                    )
+                    if os.getenv("GEMINI_API_KEY"):
+                        try:
+                            raw = await asyncio.wait_for(
+                                gemini_extract(message, schema, edit, usage), timeout=2.5
+                            )
+                            result = None
+                        except Exception as fallback_error:
+                            logger.warning(
+                                "Gemini fallback after Groq 429 failed: %s",
+                                type(fallback_error).__name__,
+                            )
+                            return _deterministic_fallback(message, usage, edit)
+                    else:
+                        return _deterministic_fallback(message, usage, edit)
+                if getattr(primary_error, "status_code", None) in (400, 403):
                     raise
-                usage["fallback_from"] = "groq"
-                usage["primary_status"] = getattr(primary_error, "status_code", None)
-                raw = await gemini_extract(message, schema, edit, usage)
-                result = None
+                if status != 429:
+                    if not os.getenv("GEMINI_API_KEY"):
+                        raise
+                    usage["fallback_from"] = "groq"
+                    usage["primary_status"] = status
+                    raw = await gemini_extract(message, schema, edit, usage)
+                    result = None
         if result is not None:
             usage.update(provider="groq", model=model_id, input_tokens=result.usage.prompt_tokens,
                          output_tokens=result.usage.completion_tokens)
@@ -278,6 +453,12 @@ async def interpret(message, usage, *, edit=False):
             parsed["min_rating"] = float(min_rating)
         return str(q)[:80], parsed
     except Exception as exc:
+        if usage.get("model_status") == 429 and usage.get("provider") == "gemini":
+            logger.warning(
+                "Gemini fallback after Groq 429 returned invalid output: %s",
+                type(exc).__name__,
+            )
+            return _deterministic_fallback(message, usage, edit)
         usage["model_failed"] = True
         usage["model_status"] = getattr(exc, "status_code", None) or getattr(exc, "code", None)
         logger.warning("Genie planner failed: %s (status=%s)",
@@ -326,9 +507,20 @@ class Turn:
             raise Blocked(error)
         return self.data
 
-    def answer(self, reply, confirm=False):
-        return dict(reply=reply, trace=self.trace, confirm=confirm, usage=self.usage,
-                    data={k: v for k, v in self.data.items() if k != "confirmation_id"})
+    def answer(self, reply, confirm=False, issue=None):
+        result = dict(reply=reply, trace=self.trace, confirm=confirm, usage=self.usage,
+                      data={k: v for k, v in self.data.items() if k != "confirmation_id"})
+        if issue:
+            result["issue"] = issue
+        return result
+
+    def planner_error_answer(self):
+        status = self.usage.get("model_status")
+        detail = f" (status {status})" if status else ""
+        return self.answer(
+            "I couldn't interpret that request just now" + detail
+            + ". Which dish or cuisine should I search for?"
+        )
 
     async def preview(self, preview=None):
         cart = preview or await self.run("preview_order")
@@ -490,8 +682,13 @@ class Turn:
             cart = await self.run("view_cart")
             return self.answer(f"Your cart total is ₹{cart['total']}.")
         dish = re.search(r"\bd\d{4}\b", text)
+        selection_intents = (
+            "first", "second", "third", "add the first one", "add that", "order that"
+        )
         amount = requested_count(text)
         quantity = 1 if amount is None else amount
+        if text in selection_intents and amount is None:
+            quantity = state.get("choice_quantity", quantity)
         browsing = browse_only(text)
         cmd = re.sub(r"^(?:yes|yeah|ok|okay|sure|alright|haan)(?:\s*,\s*|\s+(?:but|and)\s+|\s+)", "", text)
         is_qty_change = cmd.startswith(("make it", "make that", "set ", "remove ", "do kar do")) or (
@@ -504,6 +701,8 @@ class Turn:
                 count_text = re.sub(r"^do kar do\b", "make it two", cmd)
                 count_text = re.sub(r"\baur confirm mat karna\b", "but do not confirm", count_text)
                 _, edit = await interpret(count_text, self.usage, edit=True)
+                if self.usage.get("model_failed"):
+                    return self.planner_error_answer()
                 if browsing:
                     return self.answer("I left your cart unchanged.")
                 if not 1 <= quantity <= 100:
@@ -536,31 +735,31 @@ class Turn:
         restaurant = re.search(r"\br\d{3}\b", text)
         add = re.match(r"(?:yes,? )?(order|add|get me|mangwa|bhai .*mangwa|i want|buy|take)\b", text)
         selected = None
-        if text in ("first", "second", "third", "add the first one", "add that", "order that"):
+        if text in selection_intents:
             index = {"second":1, "third":2}.get(text, 0)
             choices = state.get("choices", [])
             if index >= len(choices):
                 return self.answer("Which dish would you like?")
             selected = choices[index]
+            if amount is None:
+                state.pop("choice_quantity", None)
         if dish and add and not browsing:
             selected = dish[0].upper()
         if not selected and not restaurant:
             model_q, extra = await interpret(text, self.usage)
-            q = q or model_q
+            if self.usage.get("model_failed"):
+                return self.planner_error_answer()
+            if query_is_grounded(model_q, text):
+                q = model_q
             parsed = merge_rules(parsed, extra)
+            if self.usage.get("fallback_requires_selection"):
+                add = None
         if not 1 <= quantity <= 100:
             return self.answer("Please specify one whole quantity from 1 to 100.")
         rules = merge_rules(state.get("rules", {}), parsed)
         state["rules"] = rules
         if not selected:
             if not q and not restaurant and parsed == combine({}):
-                if self.usage.get("model_failed"):
-                    status = self.usage.get("model_status")
-                    detail = f" (status {status})" if status else ""
-                    return self.answer(
-                        "I couldn't interpret that request just now" + detail +
-                        ". Which dish or cuisine should I search for? You can also give me a budget."
-                    )
                 return self.answer(
                     "Which dish or cuisine should I search for? You can also give me a budget "
                     "or dietary preference."
@@ -573,7 +772,8 @@ class Turn:
                 budget = profile.get("budget", 500)
                 ceiling = min(budget, rules.get("budget", budget))
                 if ceiling < quantity:
-                    return self.answer("That quantity exceeds your budget. Would you like fewer items?")
+                    return self.answer("That quantity exceeds your budget. Would you like fewer items?",
+                                        issue="BUDGET_EXCEEDED")
                 filters["max_price"] = ceiling // quantity
             if restaurant:
                 found = await self.run("get_menu", restaurant_id=restaurant[0].upper(), **filters)
@@ -581,17 +781,23 @@ class Turn:
                 found = await self.run("search_restaurants", **filters)
             items = found["items"]
             state["choices"] = [d["id"] for d in items]
+            if quantity > 1:
+                state["choice_quantity"] = quantity
+            else:
+                state.pop("choice_quantity", None)
             if not items:
                 if quantity > 1 and not browsing:
                     return self.answer(f"I found no match for {quantity} within your budget of ₹{ceiling}. "
                                        "Would you like fewer items or a different dish? "
-                                       "Orders above ₹2,000 require a second confirmation.")
+                                       "Orders above ₹2,000 require a second confirmation.",
+                                       issue="BUDGET_EXCEEDED")
                 allergies = combine(profile, rules)["excluded_allergens"]
                 for ingredient, allergen in (("prawn", "shellfish"), ("crab", "shellfish"),
                                              ("egg", "egg"), ("peanut", "peanut")):
                     if ingredient in q and allergen in allergies:
                         return self.answer(f"I can't add {q} because it conflicts with your "
-                                           f"{allergen} allergy. Would you like a different dish?")
+                                           f"{allergen} allergy. Would you like a different dish?",
+                                           issue="ALLERGEN_CONFLICT")
                 terms = []
                 if "budget" in rules:
                     terms.append(f"₹{rules['budget']} budget")
@@ -633,7 +839,7 @@ async def respond(message: str, token: str, uid: str, profile=None, emit=None) -
                 response = await turn.act(message.strip().casefold().rstrip(".!"), profile or {})
             except Blocked as exc:
                 error = str(exc)
-                response = turn.answer({
+                reply = {
                     "BUDGET_EXCEEDED": "That exceeds your budget. Would you like fewer items or a cheaper dish? Orders above ₹2,000 require a second confirmation.",
                     "ALLERGEN_CONFLICT": "I can’t add that because of an allergen. Try another dish?",
                     "DIET_VIOLATION": "That conflicts with your diet. Would you like another option?",
@@ -642,8 +848,11 @@ async def respond(message: str, token: str, uid: str, profile=None, emit=None) -
                     "RESTAURANT_CLOSED": "That restaurant is closed and can't accept this order. Would you like to choose another restaurant?",
                     "EMPTY_CART": "Your bag is empty. Which dish would you like to add?",
                     "ITEM_NOT_FOUND": "I couldn't find that dish in your bag. Which dish would you like to change?",
+                    "SPICE_MISMATCH": "That dish doesn't match your spice preference. I can find a better fit.",
+                    "ETA_EXCEEDED": "That dish would arrive later than your time limit. I can look for a quicker option.",
                     "TOOL_UNAVAILABLE": "The ordering tools are temporarily unavailable. Please try again; check your bag before retrying.",
-                }.get(error, f"The ordering request failed ({error}). Please review your bag and try a different dish or restaurant."))
+                }.get(error, f"The ordering request failed ({error}). Please review your bag and try a different dish or restaurant.")
+                response = turn.answer(reply, issue=error)
         _sessions[key] = state
         while len(_sessions) > 2048:
             _sessions.popitem(last=False)

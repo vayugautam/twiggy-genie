@@ -50,6 +50,7 @@ def run(mode, directory):
     os.environ["JWT_SECRET_KEY"] = os.urandom(32).hex()
     if mode == "replay":
         os.environ["GROQ_API_KEY"] = ""
+        os.environ["GEMINI_API_KEY"] = ""
     from fastapi.testclient import TestClient
     from main import app
     import database
@@ -65,7 +66,7 @@ def run(mode, directory):
         records = {r["id"]:r for r in source["results"]}
     elif not os.getenv("GROQ_API_KEY"):
         raise RuntimeError("Groq key required")
-    model = os.getenv("GROQ_MODEL", "openai/gpt-oss-20b")
+    model = os.getenv("GROQ_MODEL", "openai/gpt-oss-120b")
     if mode == "retest":
         prior = json.loads((HERE/"adversarial-rerun.json").read_text())
         assert prior["sha256"] == digest and prior["model"] == model

@@ -207,7 +207,12 @@ async def preview_order(ctx: Context) -> OrderPreview:
 
 
 async def place_order(ctx: Context, confirmation_id: str) -> OrderPlacementResult:
-    """Only after explicit human approval. Ask again for any extra confirmation."""
+    """Call preview_order first, show its complete cart preview and total, then get the user's explicit approval.
+
+    Only after approval, pass the confirmation_id returned by that preview.
+    Never infer approval from the original ordering request. If another
+    confirmation is required, show the new preview and ask the user again.
+    """
     data = await execute(ctx, "place_order", locals())
     return OrderPlacementResult.model_validate(data).model_dump(exclude_none=True)
 

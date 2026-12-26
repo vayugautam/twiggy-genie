@@ -138,34 +138,125 @@ async function start(token,onboard=false){
   }
 }
 function preferences(){
-  const form=node("form");
-  function field(key,title,choices){
-    const label=node("label",title);
-    const el=node(choices?"select":"input");
-    if(choices) choices.forEach(v=>el.add(new Option(v,v)));
-    el.name=key;
-    if(key==="budget"){el.type="number";el.required=true;el.min=1;}
-    el.value=profile[key]??"";
-    label.append(el);form.append(label);
+  const form=node("form",null,"pref-form");
+  form.append(node("p","Tailor your delivery city, dietary rules, and spending limits for Genie.","modal-sub"));
+
+  const topGrid=node("div",null,"pref-grid");
+  const cityLabel=node("label","City");
+  const citySelect=node("select");
+  citySelect.name="city";
+  for(const c of ["Bengaluru","Mumbai","Delhi","Hyderabad","Chennai","Pune"]){
+    citySelect.add(new Option(c,c));
   }
-  field("city","City",["Bengaluru","Mumbai","Delhi","Hyderabad","Chennai","Pune"]);
-  field("address","Delivery address (optional; blank uses city-level simulated delivery)");
-  field("diet","Diet",["veg","jain","eggetarian","nonveg"]);
-  field("budget","Budget in ₹");
-  const box=node("fieldset");
-  box.append(node("legend","Allergens to avoid"));
+  citySelect.value=profile.city??"Bengaluru";
+  cityLabel.append(citySelect);
+
+  const budgetLabel=node("label","Max budget");
+  const budgetWrap=node("div",null,"currency-wrap");
+  budgetWrap.append(node("span","₹"));
+  const budgetInput=node("input");
+  budgetInput.name="budget";
+  budgetInput.type="number";
+  budgetInput.required=true;
+  budgetInput.min=1;
+  budgetInput.placeholder="500";
+  budgetInput.value=profile.budget??500;
+  budgetWrap.append(budgetInput);
+  budgetLabel.append(budgetWrap);
+
+  const presets=node("div",null,"budget-presets");
+  const presetButtons=[];
+  const syncPresets=()=>{
+    const current=Number(budgetInput.value);
+    presetButtons.forEach(b=>b.classList.toggle("active",Number(b.dataset.amount)===current));
+  };
+  for(const amt of [300,500,1000,2000]){
+    const chip=button("₹"+amt.toLocaleString("en-IN"),()=>{
+      budgetInput.value=amt;
+      syncPresets();
+    },"preset-chip");
+    chip.dataset.amount=String(amt);
+    presetButtons.push(chip);
+    presets.append(chip);
+  }
+  budgetInput.addEventListener("input",syncPresets);
+  syncPresets();
+  budgetLabel.append(presets);
+  topGrid.append(cityLabel,budgetLabel);
+  form.append(topGrid);
+
+  const addressLabel=node("label","Delivery address");
+  const addressInput=node("input");
+  addressInput.name="address";
+  addressInput.placeholder="Optional — e.g. Indiranagar, 100 Feet Rd";
+  addressInput.value=profile.address??"";
+  addressLabel.append(addressInput,node("small","Leave blank to use city-centre simulated delivery estimates.","hint"));
+  form.append(addressLabel);
+
+  const dietSet=node("fieldset",null,"pref-section");
+  dietSet.append(node("legend","Dietary preference"));
+  const dietGrid=node("div",null,"diet-grid");
+  const dietMeta=[
+    ["veg","Vegetarian","No meat or egg"],
+    ["jain","Jain","Pure veg · no root veg"],
+    ["eggetarian","Eggetarian","Vegetarian + egg"],
+    ["nonveg","Non-veg","All dishes"]
+  ];
+  const dietCards=[];
+  const syncDiet=()=>{
+    dietCards.forEach(({card,radio})=>card.classList.toggle("selected",radio.checked));
+  };
+  for(const [val,title,desc] of dietMeta){
+    const card=node("label",null,"diet-card");
+    const radio=node("input");
+    radio.type="radio";
+    radio.name="diet";
+    radio.value=val;
+    radio.checked=(profile.diet||"veg")===val;
+    radio.addEventListener("change",syncDiet);
+    card.append(radio,node("strong",title),node("small",desc));
+    dietCards.push({card,radio});
+    dietGrid.append(card);
+  }
+  syncDiet();
+  dietSet.append(dietGrid);
+  form.append(dietSet);
+
+  const allergenSet=node("fieldset",null,"pref-section");
+  const allergenLegend=node("legend","Allergens to avoid");
+  allergenSet.append(allergenLegend);
+  const allergenGrid=node("div",null,"allergen-grid");
+  const allergenLabels={
+    peanut:"Peanut",tree_nut:"Tree nut",egg:"Egg",
+    dairy:"Dairy",gluten:"Gluten",soy:"Soy",shellfish:"Shellfish"
+  };
   for(const a of ["peanut","tree_nut","egg","dairy","gluten","soy","shellfish"]){
-    const check=node("input"), label=node("label");
-    check.type="checkbox";check.name="allergens";check.value=a;
+    const chip=node("label",null,"allergen-chip");
+    const check=node("input");
+    check.type="checkbox";
+    check.name="allergens";
+    check.value=a;
     check.checked=profile.allergens.includes(a);
-    label.append(check,a.replace("_"," "));box.append(label);
+    const syncChip=()=>chip.classList.toggle("selected",check.checked);
+    check.addEventListener("change",syncChip);
+    syncChip();
+    chip.append(check,node("span",allergenLabels[a]));
+    allergenGrid.append(chip);
   }
-  form.append(box,node("button","Save preferences","primary"));
+  allergenSet.append(allergenGrid,node("small","Selected ingredients are blocked across search, menus, and checkout.","hint"));
+  form.append(allergenSet);
+
+  const actions=node("div",null,"modal-actions");
+  const cancelBtn=button("Cancel",()=>$("modal").close(),"outline");
+  const saveBtn=node("button","Save preferences","primary");
+  actions.append(cancelBtn,saveBtn);
+  form.append(actions);
+
   modal("Your preferences").append(form);
   bind(form,async()=>{
     const data=new FormData(form);
     profile=await api("profile",{...Object.fromEntries(data),budget:Number(data.get("budget")),allergens:data.getAll("allergens")},"PATCH");
-    invalidate();showProfile();$("modal").close();await refresh();
+    invalidate();showProfile();$("modal").close();await refresh();notice("Preferences updated");
   },"submit");
 }
 $("edit").onclick=$("city").onclick=$("prefs").onclick=preferences;
@@ -257,15 +348,21 @@ async function refresh(){
 }
 function preview(order){
   const panel=modal(order.extra_confirmation_required?"Confirm high-value order":"Review your order");
+  if(order.extra_confirmation_required){
+    panel.append(node("div","Orders above ₹2,000 require a second confirmation before checkout.","review-warn"));
+  }
   summary(panel,order);
   const delivery=profile.address
     ? "Delivery address · "+profile.address
     : "City-level simulated delivery · "+profile.city+" (no street address set)";
-  panel.append(node("p",delivery),button("Confirm ₹"+order.total,async()=>{
+  panel.append(node("div",delivery,"review-note"));
+  const actions=node("div",null,"modal-actions");
+  actions.append(button("Edit order",()=>$("modal").close(),"outline"),button("Confirm ₹"+order.total,async()=>{
     const result=await api("orders/place",{confirmation_id:order.confirmation_id});
     if(result.confirmation_id&&!result.order_id)return preview(result);
     invalidate();$("modal").close();drawer(false);watch(result);await refresh();
   },"primary"));
+  panel.append(actions);
 }
 async function menus(){
   const panel=modal("Menus in "+profile.city);
@@ -412,6 +509,30 @@ function traceView(){
   }
   return {details,update};
 }
+const issueCards={
+  BUDGET_EXCEEDED:["Budget check","₹","Let's find something that fits your budget.","Show me a cheaper option within my budget"],
+  SPICE_MISMATCH:["Spice check","✹","I'll look for a dish that matches your spice preference.","Find a dish that matches my spice preference"],
+  ALLERGEN_CONFLICT:["Allergen check","♡","That ingredient conflicts with what you asked us to avoid.","Find another dish without my allergens"],
+  DIET_VIOLATION:["Diet check","◉","I'll keep your dietary preference in place.","Find another dish that matches my diet"],
+  RESTAURANT_CLOSED:["Restaurant closed","◷","This kitchen isn't taking orders right now.","Find another open restaurant"],
+  ETA_EXCEEDED:["Delivery time check","↗","Let's look for a dish that can arrive sooner.","Find a quicker option"],
+  MULTIPLE_RESTAURANTS:["One restaurant per bag","＋","Your bag already has food from another restaurant.","Show dishes from my bag's restaurant"],
+  CART_RESTAURANT_MISMATCH:["One restaurant per bag","＋","Your bag already has food from another restaurant.","Show dishes from my bag's restaurant"]
+};
+function showIssue(bubble,reply,code){
+  const info=issueCards[code];
+  if(!info)return;
+  reply.hidden=true;
+  const card=node("section",null,"issue-card issue-"+code.toLowerCase().replaceAll("_","-"));
+  const icon=node("div",info[1],"issue-icon");
+  icon.setAttribute("aria-hidden","true");
+  const copy=node("div",null,"issue-copy");
+  copy.append(node("strong",info[0]),node("p",reply.textContent||info[2]));
+  card.append(icon,copy,button("Try another",()=>ask(info[3]),"issue-action"));
+  card.setAttribute("role","status");
+  card.setAttribute("aria-label",info[0]+". "+info[2]);
+  bubble.append(card);
+}
 async function ask(message,caption=message){
   if(busy)return notice("Wait for Genie to finish this turn.");
   if(!message.trim())return;
@@ -436,6 +557,7 @@ async function ask(message,caption=message){
     });
     if(!result)throw Error("Connection closed. Check your bag and orders before retrying.");
     reply.textContent=result.reply;
+    if(result.issue)showIssue(bubble,reply,result.issue);
     const data=result.data||{};
     if(result.confirm){
       const review=node("div",null,"review");

@@ -1,5 +1,6 @@
 import asyncio
 import json
+import threading
 
 from fastapi.testclient import TestClient
 from sqlalchemy import create_engine, select
@@ -35,7 +36,16 @@ def test_mcp_output_schemas_errors_and_guardrails(tmp_path, monkeypatch):
                     "preview_order", "place_order", "list_orders", "track_order", "cancel_order",
                 }
                 assert expected_tools.issubset(tools.keys())
+                place_description = tools["place_order"].description or ""
+                assert "preview_order" in place_description
+                assert "show" in place_description.lower()
+                assert "confirmation_id" in place_description
+                assert "approval" in place_description.lower()
                 for name in expected_tools:
+                    input_schema = tools[name].inputSchema
+                    assert input_schema and input_schema.get("type") == "object", name
+                    assert "properties" in input_schema, name
+                    assert input_schema.get("additionalProperties") is not True, name
                     schema = tools[name].outputSchema
                     assert schema and schema.get("type") == "object", name
                     assert "properties" in schema and schema.get("additionalProperties") is not True, name
@@ -147,3 +157,20 @@ def test_judge_rejects_false_refusal_when_candidate_exists():
     assert judge.has_eligible_candidate(case) is True
     dishes_list[0]["price"] = 501
     assert judge.has_eligible_candidate(case) is False
+
+
+def test_sync_commerce_call_is_offloaded_from_async_handler(monkeypatch):
+    main_thread = threading.get_ident()
+    call_threads = []
+
+    def fake_call(uid, name, args):
+        call_threads.append(threading.get_ident())
+        return {"items": [], "total": 0, "version": 0, "eta_minutes": 0,
+                "constraints": {"excluded_allergens": [], "min_spice_level": 1}}
+
+    monkeypatch.setattr(mcp_tools.commerce, "call", fake_call)
+    ctx = type("Context", (), {"request_context": type("RequestContext", (), {
+        "request": type("Request", (), {"scope": {"twiggy_uid": "user"}})()
+    })()})()
+    asyncio.run(mcp_tools.execute(ctx, "view_cart", {}))
+    assert call_threads and call_threads[0] != main_thread

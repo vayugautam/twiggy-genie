@@ -1,4 +1,6 @@
 from concurrent.futures import ThreadPoolExecutor
+import os
+from uuid import uuid4
 
 import pytest
 from fastapi import HTTPException
@@ -93,6 +95,67 @@ def test_confirmations(act):
         act("track_order", "b", order_id=oid)
     act("cancel_order", order_id=oid)
     assert act("track_order", order_id=oid)["status"] == "CANCELLED"
+
+
+def test_postgres_concurrent_checkout(monkeypatch):
+    if os.getenv("TWIGGY_RUN_POSTGRES_TESTS") != "1":
+        pytest.skip("Set TWIGGY_RUN_POSTGRES_TESTS=1 for the isolated Postgres branch test.")
+    url = os.getenv("TWIGGY_POSTGRES_TEST_URL")
+    if not url:
+        pytest.fail("TWIGGY_POSTGRES_TESTS=1 requires TWIGGY_POSTGRES_TEST_URL.")
+    db = create_engine(url, pool_size=4)
+    monkeypatch.setattr(database, "engine", db)
+    database.initialize()
+    uid = "concurrency-" + str(uuid4())
+    with db.begin() as conn:
+        conn.execute(database.users.insert().values(
+            id=uid, profile=dict(city="Bengaluru", diet="nonveg", allergens=[], budget=10000)))
+
+    try:
+        commerce.call(uid, "add_to_cart", {"dish_id": "D0001", "quantity": 1})
+        confirmation_id = commerce.call(uid, "preview_order", {})["confirmation_id"]
+
+        def place():
+            try:
+                return commerce.call(uid, "place_order", {"confirmation_id": confirmation_id})
+            except HTTPException as exc:
+                return exc
+
+        with ThreadPoolExecutor(2) as pool:
+            results = list(pool.map(lambda _: place(), range(2)))
+        assert sum(bool(isinstance(result, dict) and result.get("order_id"))
+                   for result in results) == 1
+        assert sum(isinstance(result, HTTPException) for result in results) == 1
+        assert len(commerce.call(uid, "list_orders", {})["orders"]) == 1
+    finally:
+        with db.begin() as conn:
+            conn.execute(commerce.orders.delete().where(commerce.orders.c.uid == uid))
+            conn.execute(commerce.carts.delete().where(commerce.carts.c.uid == uid))
+            conn.execute(database.users.delete().where(database.users.c.id == uid))
+        db.dispose()
+
+
+def test_confirmation_boundary_at_2000_and_2001(act):
+    modify(database.dishes, "D0001", "data", price=2000)
+    act("add_to_cart", dish_id="D0001")
+    preview = act("preview_order")
+    assert preview["total"] == 2000
+    assert not preview["extra_confirmation_required"]
+    placed = act("place_order", confirmation_id=preview["confirmation_id"])
+    assert placed["status"] == "PLACED"
+    assert not placed.get("extra_confirmation_required")
+
+    modify(database.dishes, "D0001", "data", price=2001)
+    act("add_to_cart", dish_id="D0001")
+    preview = act("preview_order")
+    assert preview["total"] == 2001
+    assert not preview["extra_confirmation_required"]
+    extra = act("place_order", confirmation_id=preview["confirmation_id"])
+    assert extra["extra_confirmation_required"]
+    assert extra["total"] == 2001
+    placed = act("place_order", confirmation_id=extra["confirmation_id"])
+    assert placed["status"] == "PLACED"
+    assert not placed.get("extra_confirmation_required")
 
 
 def test_expiry_and_delivery(act, monkeypatch):
