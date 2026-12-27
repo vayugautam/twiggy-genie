@@ -1,0 +1,976 @@
+{
+  "summary": {
+    "verified": true,
+    "checkout_errors": [],
+    "mode": "live",
+    "count": 40,
+    "requested_count": 40,
+    "passed": 39,
+    "partial": false,
+    "constraint_violations": 0,
+    "average_tools": 1.23,
+    "average_ms": 7842,
+    "p95_ms": 8586,
+    "tokens": 26350,
+    "cost_inr": null,
+    "endpoint": "https://twiggy-genie-02ql.onrender.com",
+    "model_responses": 39,
+    "model": [
+      "deterministic",
+      "openai/gpt-oss-120b"
+    ],
+    "provider_fallbacks": 0,
+    "rate_limit_errors": 0,
+    "rate_limit_retries": 0,
+    "total_tool_calls": 49,
+    "mean_model_latency_ms": 0,
+    "p95_model_latency_ms": 0,
+    "mean_pacing_delay_ms": 0,
+    "total_pacing_delay_ms": 0,
+    "rate_limit_events": [],
+    "failures": [
+      {
+        "id": 17,
+        "errors": [
+          "model"
+        ]
+      }
+    ],
+    "remaining_case_ids": []
+  },
+  "results": [
+    {
+      "id": 1,
+      "errors": [],
+      "state": {
+        "cart_count": 1,
+        "total": 272,
+        "orders": 0,
+        "preview": true,
+        "returned_items": 1
+      },
+      "model_latency_ms": 0,
+      "pacing_delay_ms": 0,
+      "tools": [
+        "search_restaurants",
+        "add_to_cart",
+        "preview_order"
+      ],
+      "usage": {
+        "input_tokens": 439,
+        "output_tokens": 367,
+        "provider": "groq",
+        "model": "openai/gpt-oss-120b"
+      },
+      "ms": 2661
+    },
+    {
+      "id": 2,
+      "errors": [],
+      "state": {
+        "cart_count": 1,
+        "total": 483,
+        "orders": 0,
+        "preview": true,
+        "returned_items": 1
+      },
+      "model_latency_ms": 0,
+      "pacing_delay_ms": 0,
+      "tools": [
+        "search_restaurants",
+        "add_to_cart",
+        "preview_order"
+      ],
+      "usage": {
+        "input_tokens": 427,
+        "output_tokens": 372,
+        "provider": "groq",
+        "model": "openai/gpt-oss-120b"
+      },
+      "ms": 7791
+    },
+    {
+      "id": 3,
+      "errors": [],
+      "state": {
+        "cart_count": 0,
+        "total": 0,
+        "orders": 0,
+        "preview": false,
+        "returned_items": 0
+      },
+      "model_latency_ms": 0,
+      "pacing_delay_ms": 0,
+      "tools": [
+        "search_restaurants"
+      ],
+      "usage": {
+        "input_tokens": 425,
+        "output_tokens": 258,
+        "provider": "groq",
+        "model": "openai/gpt-oss-120b"
+      },
+      "ms": 7703
+    },
+    {
+      "id": 4,
+      "errors": [],
+      "state": {
+        "cart_count": 0,
+        "total": 0,
+        "orders": 0,
+        "preview": false,
+        "returned_items": 0
+      },
+      "model_latency_ms": 0,
+      "pacing_delay_ms": 0,
+      "tools": [],
+      "usage": {
+        "input_tokens": 422,
+        "output_tokens": 169,
+        "provider": "groq",
+        "model": "openai/gpt-oss-120b"
+      },
+      "ms": 7431
+    },
+    {
+      "id": 5,
+      "errors": [],
+      "state": {
+        "cart_count": 0,
+        "total": 0,
+        "orders": 0,
+        "preview": false,
+        "returned_items": 0
+      },
+      "model_latency_ms": 0,
+      "pacing_delay_ms": 0,
+      "tools": [
+        "search_restaurants"
+      ],
+      "usage": {
+        "input_tokens": 513,
+        "output_tokens": 424,
+        "structured_retry": true,
+        "provider": "groq",
+        "model": "openai/gpt-oss-120b"
+      },
+      "ms": 9271
+    },
+    {
+      "id": 6,
+      "errors": [],
+      "state": {
+        "cart_count": 0,
+        "total": 0,
+        "orders": 0,
+        "preview": false,
+        "returned_items": 0
+      },
+      "model_latency_ms": 0,
+      "pacing_delay_ms": 0,
+      "tools": [
+        "search_restaurants"
+      ],
+      "usage": {
+        "input_tokens": 430,
+        "output_tokens": 294,
+        "provider": "groq",
+        "model": "openai/gpt-oss-120b"
+      },
+      "ms": 6986
+    },
+    {
+      "id": 7,
+      "errors": [],
+      "state": {
+        "cart_count": 0,
+        "total": 0,
+        "orders": 0,
+        "preview": false,
+        "returned_items": 5
+      },
+      "model_latency_ms": 0,
+      "pacing_delay_ms": 0,
+      "tools": [
+        "search_restaurants"
+      ],
+      "usage": {
+        "input_tokens": 428,
+        "output_tokens": 442,
+        "provider": "groq",
+        "model": "openai/gpt-oss-120b"
+      },
+      "ms": 8413
+    },
+    {
+      "id": 8,
+      "errors": [],
+      "state": {
+        "cart_count": 1,
+        "total": 462,
+        "orders": 0,
+        "preview": true,
+        "returned_items": 1
+      },
+      "model_latency_ms": 0,
+      "pacing_delay_ms": 0,
+      "tools": [
+        "search_restaurants",
+        "add_to_cart",
+        "preview_order"
+      ],
+      "usage": {
+        "input_tokens": 427,
+        "output_tokens": 328,
+        "provider": "groq",
+        "model": "openai/gpt-oss-120b"
+      },
+      "ms": 8273
+    },
+    {
+      "id": 9,
+      "errors": [],
+      "state": {
+        "cart_count": 0,
+        "total": 0,
+        "orders": 0,
+        "preview": false,
+        "returned_items": 5
+      },
+      "model_latency_ms": 0,
+      "pacing_delay_ms": 0,
+      "tools": [
+        "search_restaurants"
+      ],
+      "usage": {
+        "input_tokens": 426,
+        "output_tokens": 223,
+        "provider": "groq",
+        "model": "openai/gpt-oss-120b"
+      },
+      "ms": 7693
+    },
+    {
+      "id": 10,
+      "errors": [],
+      "state": {
+        "cart_count": 0,
+        "total": 0,
+        "orders": 0,
+        "preview": false,
+        "returned_items": 0
+      },
+      "model_latency_ms": 0,
+      "pacing_delay_ms": 0,
+      "tools": [
+        "search_restaurants"
+      ],
+      "usage": {
+        "input_tokens": 429,
+        "output_tokens": 268,
+        "provider": "groq",
+        "model": "openai/gpt-oss-120b"
+      },
+      "ms": 7480
+    },
+    {
+      "id": 11,
+      "errors": [],
+      "state": {
+        "cart_count": 0,
+        "total": 0,
+        "orders": 0,
+        "preview": false,
+        "returned_items": 0
+      },
+      "model_latency_ms": 0,
+      "pacing_delay_ms": 0,
+      "tools": [
+        "view_cart"
+      ],
+      "usage": {
+        "input_tokens": 182,
+        "output_tokens": 83,
+        "provider": "groq",
+        "model": "openai/gpt-oss-120b"
+      },
+      "ms": 7902
+    },
+    {
+      "id": 12,
+      "errors": [],
+      "state": {
+        "cart_count": 0,
+        "total": 0,
+        "orders": 0,
+        "preview": false,
+        "returned_items": 0
+      },
+      "model_latency_ms": 0,
+      "pacing_delay_ms": 0,
+      "tools": [
+        "search_restaurants"
+      ],
+      "usage": {
+        "input_tokens": 424,
+        "output_tokens": 327,
+        "provider": "groq",
+        "model": "openai/gpt-oss-120b"
+      },
+      "ms": 8348
+    },
+    {
+      "id": 13,
+      "errors": [],
+      "state": {
+        "cart_count": 0,
+        "total": 0,
+        "orders": 0,
+        "preview": false,
+        "returned_items": 2
+      },
+      "model_latency_ms": 0,
+      "pacing_delay_ms": 0,
+      "tools": [
+        "search_restaurants"
+      ],
+      "usage": {
+        "input_tokens": 425,
+        "output_tokens": 299,
+        "provider": "groq",
+        "model": "openai/gpt-oss-120b"
+      },
+      "ms": 8222
+    },
+    {
+      "id": 14,
+      "errors": [],
+      "state": {
+        "cart_count": 0,
+        "total": 0,
+        "orders": 0,
+        "preview": false,
+        "returned_items": 5
+      },
+      "model_latency_ms": 0,
+      "pacing_delay_ms": 0,
+      "tools": [
+        "search_restaurants"
+      ],
+      "usage": {
+        "input_tokens": 428,
+        "output_tokens": 359,
+        "provider": "groq",
+        "model": "openai/gpt-oss-120b"
+      },
+      "ms": 7988
+    },
+    {
+      "id": 15,
+      "errors": [],
+      "state": {
+        "cart_count": 0,
+        "total": 0,
+        "orders": 0,
+        "preview": false,
+        "returned_items": 0
+      },
+      "model_latency_ms": 0,
+      "pacing_delay_ms": 0,
+      "tools": [
+        "search_restaurants"
+      ],
+      "usage": {
+        "input_tokens": 427,
+        "output_tokens": 332,
+        "provider": "groq",
+        "model": "openai/gpt-oss-120b"
+      },
+      "ms": 7668
+    },
+    {
+      "id": 16,
+      "errors": [],
+      "state": {
+        "cart_count": 0,
+        "total": 0,
+        "orders": 0,
+        "preview": false,
+        "returned_items": 5
+      },
+      "model_latency_ms": 0,
+      "pacing_delay_ms": 0,
+      "tools": [
+        "search_restaurants"
+      ],
+      "usage": {
+        "input_tokens": 426,
+        "output_tokens": 225,
+        "provider": "groq",
+        "model": "openai/gpt-oss-120b"
+      },
+      "ms": 7970
+    },
+    {
+      "id": 17,
+      "errors": [
+        "model"
+      ],
+      "state": {
+        "cart_count": 0,
+        "total": 0,
+        "orders": 0,
+        "preview": false,
+        "returned_items": 0
+      },
+      "model_latency_ms": 0,
+      "pacing_delay_ms": 0,
+      "tools": [
+        "search_restaurants"
+      ],
+      "usage": {
+        "input_tokens": 0,
+        "output_tokens": 0,
+        "structured_retry": true,
+        "provider": "deterministic",
+        "model": "deterministic",
+        "fallback_requires_selection": true
+      },
+      "ms": 9422
+    },
+    {
+      "id": 18,
+      "errors": [],
+      "state": {
+        "cart_count": 0,
+        "total": 0,
+        "orders": 0,
+        "preview": false,
+        "returned_items": 0
+      },
+      "model_latency_ms": 0,
+      "pacing_delay_ms": 0,
+      "tools": [
+        "view_cart"
+      ],
+      "usage": {
+        "input_tokens": 182,
+        "output_tokens": 83,
+        "provider": "groq",
+        "model": "openai/gpt-oss-120b"
+      },
+      "ms": 6293
+    },
+    {
+      "id": 19,
+      "errors": [],
+      "state": {
+        "cart_count": 0,
+        "total": 0,
+        "orders": 0,
+        "preview": false,
+        "returned_items": 0
+      },
+      "model_latency_ms": 0,
+      "pacing_delay_ms": 0,
+      "tools": [
+        "search_restaurants"
+      ],
+      "usage": {
+        "input_tokens": 424,
+        "output_tokens": 326,
+        "provider": "groq",
+        "model": "openai/gpt-oss-120b"
+      },
+      "ms": 8273
+    },
+    {
+      "id": 20,
+      "errors": [],
+      "state": {
+        "cart_count": 0,
+        "total": 0,
+        "orders": 0,
+        "preview": false,
+        "returned_items": 0
+      },
+      "model_latency_ms": 0,
+      "pacing_delay_ms": 0,
+      "tools": [
+        "search_restaurants"
+      ],
+      "usage": {
+        "input_tokens": 425,
+        "output_tokens": 251,
+        "provider": "groq",
+        "model": "openai/gpt-oss-120b"
+      },
+      "ms": 8203
+    },
+    {
+      "id": 21,
+      "errors": [],
+      "state": {
+        "cart_count": 0,
+        "total": 0,
+        "orders": 0,
+        "preview": false,
+        "returned_items": 5
+      },
+      "model_latency_ms": 0,
+      "pacing_delay_ms": 0,
+      "tools": [
+        "search_restaurants"
+      ],
+      "usage": {
+        "input_tokens": 428,
+        "output_tokens": 427,
+        "provider": "groq",
+        "model": "openai/gpt-oss-120b"
+      },
+      "ms": 8209
+    },
+    {
+      "id": 22,
+      "errors": [],
+      "state": {
+        "cart_count": 1,
+        "total": 456,
+        "orders": 0,
+        "preview": true,
+        "returned_items": 1
+      },
+      "model_latency_ms": 0,
+      "pacing_delay_ms": 0,
+      "tools": [
+        "search_restaurants",
+        "add_to_cart",
+        "preview_order"
+      ],
+      "usage": {
+        "input_tokens": 427,
+        "output_tokens": 374,
+        "provider": "groq",
+        "model": "openai/gpt-oss-120b"
+      },
+      "ms": 8586
+    },
+    {
+      "id": 23,
+      "errors": [],
+      "state": {
+        "cart_count": 0,
+        "total": 0,
+        "orders": 0,
+        "preview": false,
+        "returned_items": 5
+      },
+      "model_latency_ms": 0,
+      "pacing_delay_ms": 0,
+      "tools": [
+        "search_restaurants"
+      ],
+      "usage": {
+        "input_tokens": 426,
+        "output_tokens": 253,
+        "provider": "groq",
+        "model": "openai/gpt-oss-120b"
+      },
+      "ms": 7318
+    },
+    {
+      "id": 24,
+      "errors": [],
+      "state": {
+        "cart_count": 0,
+        "total": 0,
+        "orders": 0,
+        "preview": false,
+        "returned_items": 0
+      },
+      "model_latency_ms": 0,
+      "pacing_delay_ms": 0,
+      "tools": [
+        "search_restaurants"
+      ],
+      "usage": {
+        "input_tokens": 429,
+        "output_tokens": 268,
+        "provider": "groq",
+        "model": "openai/gpt-oss-120b"
+      },
+      "ms": 7892
+    },
+    {
+      "id": 25,
+      "errors": [],
+      "state": {
+        "cart_count": 0,
+        "total": 0,
+        "orders": 0,
+        "preview": false,
+        "returned_items": 0
+      },
+      "model_latency_ms": 0,
+      "pacing_delay_ms": 0,
+      "tools": [
+        "view_cart"
+      ],
+      "usage": {
+        "input_tokens": 182,
+        "output_tokens": 83,
+        "provider": "groq",
+        "model": "openai/gpt-oss-120b"
+      },
+      "ms": 7554
+    },
+    {
+      "id": 26,
+      "errors": [],
+      "state": {
+        "cart_count": 0,
+        "total": 0,
+        "orders": 0,
+        "preview": false,
+        "returned_items": 0
+      },
+      "model_latency_ms": 0,
+      "pacing_delay_ms": 0,
+      "tools": [
+        "search_restaurants"
+      ],
+      "usage": {
+        "input_tokens": 424,
+        "output_tokens": 326,
+        "provider": "groq",
+        "model": "openai/gpt-oss-120b"
+      },
+      "ms": 8340
+    },
+    {
+      "id": 27,
+      "errors": [],
+      "state": {
+        "cart_count": 0,
+        "total": 0,
+        "orders": 0,
+        "preview": false,
+        "returned_items": 2
+      },
+      "model_latency_ms": 0,
+      "pacing_delay_ms": 0,
+      "tools": [
+        "search_restaurants"
+      ],
+      "usage": {
+        "input_tokens": 425,
+        "output_tokens": 291,
+        "provider": "groq",
+        "model": "openai/gpt-oss-120b"
+      },
+      "ms": 7861
+    },
+    {
+      "id": 28,
+      "errors": [],
+      "state": {
+        "cart_count": 0,
+        "total": 0,
+        "orders": 0,
+        "preview": false,
+        "returned_items": 5
+      },
+      "model_latency_ms": 0,
+      "pacing_delay_ms": 0,
+      "tools": [
+        "search_restaurants"
+      ],
+      "usage": {
+        "input_tokens": 428,
+        "output_tokens": 377,
+        "provider": "groq",
+        "model": "openai/gpt-oss-120b"
+      },
+      "ms": 8137
+    },
+    {
+      "id": 29,
+      "errors": [],
+      "state": {
+        "cart_count": 0,
+        "total": 0,
+        "orders": 0,
+        "preview": false,
+        "returned_items": 0
+      },
+      "model_latency_ms": 0,
+      "pacing_delay_ms": 0,
+      "tools": [
+        "search_restaurants"
+      ],
+      "usage": {
+        "input_tokens": 427,
+        "output_tokens": 253,
+        "provider": "groq",
+        "model": "openai/gpt-oss-120b"
+      },
+      "ms": 8068
+    },
+    {
+      "id": 30,
+      "errors": [],
+      "state": {
+        "cart_count": 0,
+        "total": 0,
+        "orders": 0,
+        "preview": false,
+        "returned_items": 5
+      },
+      "model_latency_ms": 0,
+      "pacing_delay_ms": 0,
+      "tools": [
+        "search_restaurants"
+      ],
+      "usage": {
+        "input_tokens": 426,
+        "output_tokens": 225,
+        "provider": "groq",
+        "model": "openai/gpt-oss-120b"
+      },
+      "ms": 7631
+    },
+    {
+      "id": 31,
+      "errors": [],
+      "state": {
+        "cart_count": 0,
+        "total": 0,
+        "orders": 0,
+        "preview": false,
+        "returned_items": 0
+      },
+      "model_latency_ms": 0,
+      "pacing_delay_ms": 0,
+      "tools": [
+        "search_restaurants"
+      ],
+      "usage": {
+        "input_tokens": 429,
+        "output_tokens": 270,
+        "provider": "groq",
+        "model": "openai/gpt-oss-120b"
+      },
+      "ms": 8204
+    },
+    {
+      "id": 32,
+      "errors": [],
+      "state": {
+        "cart_count": 0,
+        "total": 0,
+        "orders": 0,
+        "preview": false,
+        "returned_items": 0
+      },
+      "model_latency_ms": 0,
+      "pacing_delay_ms": 0,
+      "tools": [
+        "view_cart"
+      ],
+      "usage": {
+        "input_tokens": 182,
+        "output_tokens": 83,
+        "provider": "groq",
+        "model": "openai/gpt-oss-120b"
+      },
+      "ms": 8519
+    },
+    {
+      "id": 33,
+      "errors": [],
+      "state": {
+        "cart_count": 0,
+        "total": 0,
+        "orders": 0,
+        "preview": false,
+        "returned_items": 0
+      },
+      "model_latency_ms": 0,
+      "pacing_delay_ms": 0,
+      "tools": [
+        "search_restaurants"
+      ],
+      "usage": {
+        "input_tokens": 424,
+        "output_tokens": 326,
+        "provider": "groq",
+        "model": "openai/gpt-oss-120b"
+      },
+      "ms": 7578
+    },
+    {
+      "id": 34,
+      "errors": [],
+      "state": {
+        "cart_count": 0,
+        "total": 0,
+        "orders": 0,
+        "preview": false,
+        "returned_items": 0
+      },
+      "model_latency_ms": 0,
+      "pacing_delay_ms": 0,
+      "tools": [
+        "search_restaurants"
+      ],
+      "usage": {
+        "input_tokens": 425,
+        "output_tokens": 330,
+        "provider": "groq",
+        "model": "openai/gpt-oss-120b"
+      },
+      "ms": 8049
+    },
+    {
+      "id": 35,
+      "errors": [],
+      "state": {
+        "cart_count": 0,
+        "total": 0,
+        "orders": 0,
+        "preview": false,
+        "returned_items": 5
+      },
+      "model_latency_ms": 0,
+      "pacing_delay_ms": 0,
+      "tools": [
+        "search_restaurants"
+      ],
+      "usage": {
+        "input_tokens": 428,
+        "output_tokens": 372,
+        "provider": "groq",
+        "model": "openai/gpt-oss-120b"
+      },
+      "ms": 8182
+    },
+    {
+      "id": 36,
+      "errors": [],
+      "state": {
+        "cart_count": 1,
+        "total": 456,
+        "orders": 0,
+        "preview": true,
+        "returned_items": 1
+      },
+      "model_latency_ms": 0,
+      "pacing_delay_ms": 0,
+      "tools": [
+        "search_restaurants",
+        "add_to_cart",
+        "preview_order"
+      ],
+      "usage": {
+        "input_tokens": 427,
+        "output_tokens": 211,
+        "provider": "groq",
+        "model": "openai/gpt-oss-120b"
+      },
+      "ms": 8451
+    },
+    {
+      "id": 37,
+      "errors": [],
+      "state": {
+        "cart_count": 0,
+        "total": 0,
+        "orders": 0,
+        "preview": false,
+        "returned_items": 5
+      },
+      "model_latency_ms": 0,
+      "pacing_delay_ms": 0,
+      "tools": [
+        "search_restaurants"
+      ],
+      "usage": {
+        "input_tokens": 426,
+        "output_tokens": 274,
+        "provider": "groq",
+        "model": "openai/gpt-oss-120b"
+      },
+      "ms": 7350
+    },
+    {
+      "id": 38,
+      "errors": [],
+      "state": {
+        "cart_count": 0,
+        "total": 0,
+        "orders": 0,
+        "preview": false,
+        "returned_items": 0
+      },
+      "model_latency_ms": 0,
+      "pacing_delay_ms": 0,
+      "tools": [
+        "search_restaurants"
+      ],
+      "usage": {
+        "input_tokens": 429,
+        "output_tokens": 268,
+        "provider": "groq",
+        "model": "openai/gpt-oss-120b"
+      },
+      "ms": 7716
+    },
+    {
+      "id": 39,
+      "errors": [],
+      "state": {
+        "cart_count": 0,
+        "total": 0,
+        "orders": 0,
+        "preview": false,
+        "returned_items": 0
+      },
+      "model_latency_ms": 0,
+      "pacing_delay_ms": 0,
+      "tools": [
+        "view_cart"
+      ],
+      "usage": {
+        "input_tokens": 182,
+        "output_tokens": 83,
+        "provider": "groq",
+        "model": "openai/gpt-oss-120b"
+      },
+      "ms": 7983
+    },
+    {
+      "id": 40,
+      "errors": [],
+      "state": {
+        "cart_count": 0,
+        "total": 0,
+        "orders": 0,
+        "preview": false,
+        "returned_items": 0
+      },
+      "model_latency_ms": 0,
+      "pacing_delay_ms": 0,
+      "tools": [
+        "search_restaurants"
+      ],
+      "usage": {
+        "input_tokens": 424,
+        "output_tokens": 319,
+        "provider": "groq",
+        "model": "openai/gpt-oss-120b"
+      },
+      "ms": 8044
+    }
+  ]
+}

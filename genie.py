@@ -211,6 +211,8 @@ def parse(text):
                       r"paneer|biryani|chicken|thali|noodles|rice|salad|idli|dal|vada|"
                       r"dessert|brownie|gulab jamun|rasmalai|custard|fish|crab|prawn|coke", text, re.IGNORECASE)
     q = query[0] if query else ""
+    if not q and re.search(r"\b(?:meetha|mitha|mithai)\b", text):
+        q = "dessert"
     # Dishes can appear across cuisines. Filter only by an explicit cuisine.
     lowered = text.lower()
     for cuisine in CUISINE_KEYWORDS:
@@ -882,6 +884,34 @@ class Turn:
             order = await self.run("cancel_order" if cancel else "track_order",
                                    order_id=(chosen or orders)[0]["order_id"])
             return self.answer(f"Order {order['order_id']} · {order['status']}")
+        if text in ("my usual", "show my usual", "order my usual", "get my usual", "mera usual"):
+            previous = (await self.run("list_orders"))["orders"]
+            favourites = [dish for order in previous if order["status"] == "DELIVERED"
+                          for dish in order["items"]]
+            self.data = {}
+            self.remember_choices([])
+            state.pop("choice_quantity", None)
+            if not favourites:
+                return self.answer("I’ll remember your favourites after your first delivery. What are you craving?")
+            from collections import Counter
+            counts = Counter(d["id"] for d in favourites)
+            cart = await self.run("view_cart")
+            rules = merge_rules(state.get("rules", {}), cart["constraints"])
+            filters = constraint_payload(rules)
+            left = min(profile["budget"], filters.pop("budget", profile["budget"])) - cart["total"]
+            if left < 1:
+                return self.answer("Your bag has reached its budget. Would you like to edit it?")
+            for key, _ in counts.most_common(3):
+                item = next(d for d in favourites if d["id"] == key)
+                found = await self.run("search_restaurants", q=item["name"], max_price=left, limit=100, **filters)
+                match = next((d for d in found["items"] if d["id"] == key), None)
+                if match:
+                    self.data = {"items":[match]}
+                    self.remember_choices([match])
+                    return self.answer(f"Your usual from {match['restaurant_name']} is {match['name']} "
+                                       f"for ₹{match['price']}. Choose Add to review it.")
+            self.data = {}
+            return self.answer("Your favourites don’t fit this bag or your current preferences. Want other ideas?")
         if text in ("cart", "view cart", "show cart", "my cart", "bag", "view bag", "show bag", "my bag"):
             cart = await self.run("view_cart")
             return self.answer(f"Your cart total is ₹{cart['total']}.")

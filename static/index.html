@@ -15,10 +15,9 @@
 </header>
 <main id="welcome">
 <section class="hero">
-<div class="kicker">YOUR FOOD ASSISTANT</div>
-<h1>Good food.<br><i>Just ask.</i></h1>
+<h1>Good food.<br>Just ask.</h1>
 <p>Tell Genie what you’re craving, your budget and what to leave out.</p>
-<div class="art"><img src="/static/bowl.svg" alt="Illustration of a smiling bowl of noodles"><span aria-hidden="true">✦</span></div>
+<div class="sample">“Kuch spicy dikhao, ₹300 ke andar”</div>
 </section>
 <form id="login">
 <h2 id="title">Welcome back</h2>
@@ -28,21 +27,20 @@
 <button class="primary" id="authButton">Sign in →</button>
 <button type="button" id="switchAuth">Create an account</button>
 <div class="or">or</div>
-<button type="button" id="guest" class="outline">Try a 30-minute demo</button>
-<small>Simulated orders only. No payment required.</small>
+<button type="button" id="guest" class="outline">Explore as a guest</button>
+<small>30-minute demo · Simulated orders · No payment</small>
 </form>
 </main>
 <main hidden id="workspace">
 <section class="conversation" aria-label="Genie chat">
 <div id="feed" role="log" aria-live="polite">
 <section id="intro">
-<div class="banner"><div><div class="kicker">ASK GENIE</div>
-<h1>What’s cooking<i>?</i></h1><p>Find a dish or build a meal around your budget.</p></div>
-<img src="/static/bowl.svg" alt=""></div>
+<div class="banner"><div><h1>What are you craving?</h1>
+<p>Ask in English or Hinglish. I’ll check your budget and food preferences.</p></div></div>
 <div id="suggest"></div>
-<div class="discovery-head"><h2>Find your flavour</h2><span>Six cities · one very good meal</span></div>
+<div class="discovery-head"><h2>Explore cuisines</h2><button id="usual">My usual</button></div>
 <div id="cuisineRail" class="cuisine-rail" aria-label="Browse food"></div>
-<div class="row section"><h2>Picked for you</h2><button id="edit"></button></div>
+<div class="row section"><h2 id="meal">Picked for you</h2><button id="edit"></button></div>
 <div id="picks" class="tiles"></div>
 </section>
 </div>
@@ -60,9 +58,11 @@
 <aside id="bag" aria-label="Shopping bag">
 <div class="row"><h2>Your bag <span id="count"></span></h2><button id="bagClose" aria-label="Close bag">✕</button></div>
 <div id="contents"></div>
+<button class="outline" id="share">Start a group order</button>
 <div id="settings"><button id="prefs"></button><button id="logout">Sign out</button></div>
 </aside>
 </main>
+<main id="party" hidden></main>
 <dialog id="modal" aria-labelledby="heading"><div class="row modal-header"><h2 id="heading"></h2><button id="close" aria-label="Close">✕</button></div><div id="panel"></div></dialog>
 <div id="toast" hidden role="alert"></div>
 </body></html>

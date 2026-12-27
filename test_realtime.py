@@ -84,6 +84,8 @@ def test_picks_and_tracking_are_private_and_follow_current_rules(client):
     path = "/api/orders/" + order["order_id"] + "/stream"
     assert json.loads(client.get(path).text[5:])["status"] == "DELIVERED"
     assert picks()[0]["id"] == "D0001" and picks()[0]["reason"] == "Order again"
+    usual = client.post("/api/chat", json={"message":"my usual"}).json()
+    assert usual["data"]["items"][0]["id"] == "D0001" and not usual["confirm"]
     with database.engine.begin() as db:
         db.execute(commerce.orders.update().values(cancelled=2))
     assert all(d["reason"] == "Top rated" for d in picks())
@@ -97,3 +99,43 @@ def test_picks_and_tracking_are_private_and_follow_current_rules(client):
     client.headers["authorization"] = "Bearer " + token
     assert client.get(path).status_code == 404
     assert all(d["reason"] == "Top rated" for d in picks())
+
+
+def test_group_invite_scope_and_stale_preview(client, monkeypatch):
+    assert client.post("/api/group").status_code == 409
+    client.patch("/api/profile", json={"budget":1000}).raise_for_status()
+    client.post("/api/cart/items", json={"dish_id":"D0001"}).raise_for_status()
+    key = client.post("/api/group").json()["key"]
+    preview = client.post("/api/orders/preview", json={}).json()
+    auth = client.headers.pop("authorization")
+
+    def join(**args):
+        return client.post("/api/group/join", json={"key":key, **args})
+
+    assert join(key="a"*43).status_code == 404
+    assert client.get("/api/cart").status_code in (401,403)
+    bag = join().raise_for_status().json()
+    assert set(bag) == {"restaurant","total","items","menu"}
+    assert bag["menu"] and all(i["veg_type"] == "veg" and i["restaurant_id"] == "R001" for i in bag["menu"])
+    assert join(dish_id="D0001").json()["total"] == 686
+    assert join(dish_id="D0001").status_code == 409
+    client.headers["authorization"] = auth
+    assert client.get("/api/cart").json()["total"] == 686
+    assert client.post("/api/orders/place",json={"confirmation_id":preview["confirmation_id"]}).status_code == 409
+    with monkeypatch.context() as scoped:
+        scoped.setattr(commerce.time,"time",lambda: 9999999999)
+        assert join().status_code == 404
+    client.delete("/api/group").raise_for_status()
+    assert join(dish_id="D0001").status_code == 404
+
+
+def test_meal_picks_and_hinglish(client):
+    import genie
+    assert genie.parse("kuch meetha dikhao")[0] == "dessert"
+    assert genie.parse("kuch spicy dikhao 300 ke andar")[1]["budget"] == 300
+    assert [commerce.meal_window(h)[0] for h in (7,12,17,21,0)] == [
+        "Breakfast","Lunch","Evening snacks","Dinner","Late night"]
+    client.patch("/api/profile",json={"budget":300,"allergens":["peanut"]}).raise_for_status()
+    picks = client.get("/api/recommendations?mealtime=true").json()
+    assert picks["meal"] and picks["items"]
+    assert all(d["price"] <= 300 and "peanut" not in d["allergens"] for d in picks["items"])

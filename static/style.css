@@ -251,4 +251,83 @@ dialog{padding:20px 18px}
 }
 @media(max-width:370px){.spark{display:none}#composer button{font-size:12px;padding:5px 7px}.brand{font-size:18px}}
 @media(max-height:510px){.banner{display:none}.conversation>small{display:none}#composer textarea{height:34px}.conversation{gap:3px}#composer button{min-height:30px}#composer #send{height:32px;width:32px}#cartOpen{padding:4px;min-height:34px}}
+/* The same table photograph connects sign-in and the menu. */
+.hero,.banner{color:white;isolation:isolate;background:#10382c url("/static/images/feast.jpg") center/cover}
+.hero:before,.banner:before{content:"";position:absolute;inset:0;z-index:-1}
+.hero:before{background:linear-gradient(145deg,#09291ef5 5%,#0b3024ba 38%,#0a261b1c 80%)}
+.hero{min-height:clamp(480px,72vh,690px);padding:9%;display:flex;flex-direction:column;align-items:flex-start}
+.hero h1{margin:0 0 20px;letter-spacing:-.065em;font-size:clamp(58px,5.4vw,84px)}
+.hero p,.banner p{color:#fffdf6;text-wrap:pretty}
+.hero p{max-width:30ch;text-shadow:0 1px 6px #001c15}
+.sample{margin-top:auto;align-self:flex-end;padding:13px 18px;background:white;color:var(--green);font-weight:600;border-radius:20px 20px 4px 20px;box-shadow:0 6px 30px #13291b33}
+#guest{background:var(--green);color:white;border-color:var(--green)}
+#guest:hover{background:#0c402f}
+.banner{padding:24px 4%;background-position:center 54%}
+.banner:before{background:linear-gradient(90deg,#092f24 0%,#0d3027e6 37%,#092e2080 62%,transparent)}
+.banner h1{letter-spacing:-.055em;font-size:clamp(30px,3vw,48px);margin:0 0 10px}
+.banner p{max-width:38ch}
+#usual{color:var(--green);padding:4px 10px;min-height:34px;background:var(--mint);border-radius:20px}
+#suggest{margin:12px 0 16px}
+.food-scene{min-height:105px}
+.food-scene span{font-size:16px;font-weight:650}
+.food-scene:after{inset:20% 0 0;background:linear-gradient(transparent,#061e16df)}
+.cuisine-rail{margin-bottom:14px}
+.tile,#composer,#bag,.tracker{box-shadow:0 5px 18px #162e2008}
+.tile{position:relative;transition:border-color .18s}
+.tile:hover{border-color:#90ad9b}
+#picks .tile{padding:13px;gap:4px}
+#picks .tile .row:last-child{padding-top:3px}
+#composer textarea{height:44px}
+.tiles .allergy{font-size:13px}
+#suggest{padding:3px}
+.tile .row:last-child strong{font-size:20px;letter-spacing:-.04em}
+#share{color:var(--green);border:1px dashed #86ab98;background:#f3faf5;min-height:44px}
+#share:hover{background:var(--mint)}
+#bag .empty{padding:9% 0}
+#panel>p{margin:0 0 14px}
+#panel>input{margin-bottom:14px}
+#party{width:min(94%,850px);margin:36px auto;display:grid;gap:12px;padding:0 5px 36px}
+#party h1{font-size:clamp(28px,5vw,52px);color:var(--green)}
+#party h2{font-size:21px}
+#party>.row:has(h2){border-top:1px solid var(--edge);margin-top:12px;padding-top:14px}
+.bot,.tracker{animation:reveal .24s ease-out}
+@keyframes reveal{from{opacity:0;transform:translateY(6px)}}
+.stages .done{animation:stage-fill .35s ease-out;transform-origin:left}
+@keyframes stage-fill{from{transform:scaleX(.25)}}
+@media(min-width:821px) and (max-height:870px){
+ #workspace{padding-top:14px;padding-bottom:10px}
+ .banner{padding:16px 3%}
+ .banner h1{font-size:32px;margin-bottom:4px}
+ .banner p{font-size:14px;max-width:45ch}
+ #suggest{margin:6px 0}
+ .food-scene{min-height:80px}
+ .cuisine-rail,.discovery-head{margin-bottom:6px}
+ #composer{padding:6px 10px}
+}
+@media(max-width:820px){
+ .hero{min-height:215px;padding:22px}
+ .hero h1{font-size:44px;margin-bottom:12px}
+ .hero p{max-width:27ch}
+ .sample{display:none}
+ .banner{padding:16px 18px}
+ .banner p{max-width:28ch}
+ .banner:before{background:linear-gradient(90deg,#08291ff5,#092b20ad 65%,#08291f42)}
+ .food-scene{min-height:82px}
+ #bag{gap:10px}
+ #bag .empty{padding:4% 0}
+ #composer textarea{font-size:16px}
+}
+@media(max-width:530px){
+ .banner h1{font-size:clamp(25px,7vw,32px)}
+ #suggest{flex-wrap:nowrap;overflow:auto;scrollbar-width:thin;margin:5px 0}
+ #suggest button{white-space:nowrap}
+ #meal{font-size:18px}
+ #picks .tile{display:grid;grid-template-columns:minmax(0,1fr) auto;column-gap:10px}
+ #picks .tile>*{grid-column:1}
+ #picks .tile .row:last-child{grid-column:2;grid-row:1/6;flex-direction:column;justify-content:center;margin:0;padding:0}
+ #picks .tile h3{font-size:16px}
+ .issue-action{white-space:normal}
+ .hero{min-height:185px}
+ #login{gap:10px}
+}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}

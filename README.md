@@ -2,17 +2,23 @@
 
 [Try the simulator](https://twiggy-genie-02ql.onrender.com/) · [API explorer](https://twiggy-genie-02ql.onrender.com/docs) · [Architecture](ARCHITECTURE.md) · [Evaluation report](evals/results.json)
 
+## Try the demo
+
+1. Choose **Explore as a guest** for a 30-minute simulator session. Set your city, diet, allergens and budget from the city button.
+2. Try “Kuch meetha dikhao” or “Spicy under ₹300”. Watch the tool calls, add a dish and ask “make it two”. Use **Dictate** and **Listen** in a browser with speech support. Dictation requires microphone access and may need a network connection.
+3. For a group demo, set a ₹1,000 budget, add a dish, open **Start a group order** and create a link. Open it in another browser to add a dish. The host’s bag refreshes every six seconds. Only the host can review and confirm the final total.
+4. Watch the order progress in chat. After delivery, ask “my usual” or open **My usual**. Sign in to retain order history across sessions. Orders and payments are simulated.
+
 ## Database
 
 The production database is Neon PostgreSQL. Configure `DATABASE_URL` with Neon's pooled PostgreSQL connection string and `sslmode=require`. SQLAlchemy connects through psycopg and checks connections before use. Keep the URL only in the local `.env` or the Render service environment. The checked-in `.env.example` uses placeholders.
 
 The original FastAPI implementation remains the backend. The companion `twiggy-&-genie` app is a React and TypeScript frontend backed by an Express server. Its discovery, MCP setup and guardrail ideas are reference material. Do not deploy its Express server in place of FastAPI or copy its private state store into production.
 
-Select **Try a 30-minute demo**. Use the city button to edit diet, allergies and budget. Try “Spicy under ₹300”, choose a dish, then say “make it two”. Check the total before confirming. Orders, delivery and cancellation are simulated. Voice input and playback depend on browser support.
-
 ### Inside Genie
 
-- **For you** ranks dishes and cuisines from your last 30 delivered orders. New users see top-rated dishes. Picks respect the current city, open restaurants, diet, allergens, bag constraints and remaining budget.
+- **For you** ranks dishes and cuisines from up to 30 delivered orders, then favours breakfast, lunch, snacks, dinner or late-night dishes based on India time. Picks respect the current city, open restaurants, diet, allergens, bag constraints and remaining budget.
+- **Group orders** use a revocable 15-minute link. Guests see the shared bag and eligible menu. The host’s restrictions apply to every addition. Guests should check their own dietary needs before adding. A change invalidates the previous checkout preview.
 - Expand the **tool calls** in chat to see each MCP operation, its outcome and elapsed time. With `Accept: text/event-stream`, `POST /api/chat` sends paired `tool_start` and `tool_complete` events before the verified answer. The JSON interface still returns the final trace.
 - **Live tracking** resumes in chat after a refresh. The authenticated order stream updates each card until delivery or cancellation. On mobile, the bottom button opens the bag.
 
@@ -66,9 +72,12 @@ The app keeps a separate bag for each delivery city. Switching cities invalidate
 
 ### Evaluation results summary
 
+The hosted run on `1106c27` passed 39/40 with no constraint violations. Case 17 preserved the soy exclusion but used deterministic fallback after Groq rejected the extraction. The original report undercounted fallbacks and included request pacing in latency. Commit `1492404` corrected the accounting and aligned the retry schema. Case 17 passed a separate live retest. The 40/40 offline result measures application behavior without provider calls.
+
 | Suite | Mode / Model | Passed | Constraint violations | Avg tools | Mean latency | P95 latency | Tokens | Cost | Retries | Report |
 |---|---|---:|---:|---:|---:|---:|---:|---:|---:|---|
-| Supplied intents (40) | Offline (providers blocked) | 40/40 | 0 | 1.23 (49 total) | 145 ms | 271 ms | 0 | ₹0 | 0 | [results.json](evals/results.json) |
+| Supplied intents (40) | Offline (providers blocked) | 40/40 | 0 | 1.23 (49 total) | 176 ms | 303 ms | 0 | ₹0 | 0 | [results.json](evals/results.json) |
+| Supplied intents (40) | Render · Groq 120B · 1106c27 | 39/40 | 0 | 1.23 (49 total) | 7,842 ms | 8,586 ms | 26,350 | N/A | 0 rate-limit | [Live report](evals/live-1106c27.json) |
 | Supplied intents (40) | Local live, Groq 120B (partial) | 5/40 (5 model responses) | 0 | — | — | — | 3,683 | N/A | 2 rate-limit errors | [live-local-openai-gpt-oss-120b.json](evals/live-local-openai-gpt-oss-120b.json) |
 | Supplied intents (40) | Local live, Groq 20B (commit `3309f778`, dirty worktree) | 0/40 (40 provider failures) | 0 | 1.23 (49 total) | 314 ms | 419 ms | 0 | N/A | 0 fallback / 0 rate-limit | [live-local-openai-gpt-oss-20b.json](evals/live-local-openai-gpt-oss-20b.json) |
 | Supplied intents (40) | Local live, Groq 120B comparison (same commit) | 36/40 | 0 | 1.23 (49 total) | 938 ms | 1,527 ms | 23,211 | N/A | 0 fallback / 0 rate-limit | [live-local-openai-gpt-oss-120b.json](evals/live-local-openai-gpt-oss-120b.json) |

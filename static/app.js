@@ -305,7 +305,8 @@ function tiles(box,items,swapQuantity=0){
 async function picks(box){
   const current=generation;
   try{
-    const data=await api("recommendations");
+    const data=await api("recommendations?mealtime=true");
+    if(current===generation&&box===$("picks"))$("meal").textContent=data.meal+" picks";
     if(current===generation)tiles(box,data.items);
     else if(box.isConnected&&!box.closest("[hidden]"))return picks(box);
   }catch{
@@ -316,6 +317,15 @@ bind($("more"),()=>{
   const box=node("div",null,"tiles");
   modal("Picked for you").append(box);
   return picks(box);
+});
+bind($("usual"),async()=>{
+  const panel=modal("Your usual");
+  const data=await api("recommendations");
+  const usual=data.items.filter(d=>d.reason==="Order again");
+  if(!usual.length)panel.append(node("p","No past favourites fit this bag yet. Here are some picks that match your preferences."));
+  const box=node("div",null,"tiles");
+  panel.append(box);
+  tiles(box,usual.length?usual:data.items);
 });
 function dish(d, controls=false){
   const id=d.dish_id||d.id;
@@ -348,6 +358,9 @@ function summary(container,c,edit=false){
 async function refresh(){
   const n=++generation, cart=await api("cart");
   if(n!==generation)return;
+  bagVersion=cart.version;
+  if(!cart.sharing_until)endWatch();
+  else if(!groupTimer)watchGroup(cart.sharing_until);
   if(!$("intro").hidden)picks($("picks"));
   const box=$("contents");box.replaceChildren();
   const count=cart.items.reduce((n,item)=>n+item.quantity,0);
@@ -622,14 +635,14 @@ $("message").onkeydown=e=>{
     if(!busy)$("composer").requestSubmit();
   }
 };
-for(const phrase of ["Spicy under ₹300","A dessert under 150","Vegetarian dinner without dairy"]){
+for(const phrase of ["Spicy under ₹300","Kuch meetha dikhao","Dinner without dairy"]){
   $("suggest").append(button(phrase,()=>ask(phrase)));
 }
 const foodScenes=[
   ["Biryani","/static/images/biryani.jpg","biryani"],
   ["North Indian","/static/images/north-indian.jpg","north indian"],
   ["South Indian","/static/images/south-indian.jpg","south indian"],
-  ["Desserts & chaat","/static/images/desserts.jpg","dessert"]
+  ["Desserts","/static/images/desserts.jpg","dessert"]
 ];
 for(const [label,src,query] of foodScenes){
   const card=button("",()=>ask(query,"Explore "+label),"food-scene");
@@ -650,9 +663,93 @@ if(Recognition){
     $("message").value=e.results[0][0].transcript;
     $("message").focus();
   };
-  recognition.onerror=e=>notice("Voice input unavailable: "+e.error);
+  recognition.onerror=e=>notice(e.error==="not-allowed"?"Allow microphone access to dictate.":
+    "Dictation couldn’t connect. Try your keyboard’s microphone or type your order.");
   recognition.onend=()=>{mic.textContent="Dictate";mic.disabled=false;};
 }
 
 
-if(sessionStorage[tokenKey])start(sessionStorage[tokenKey]).catch(notice);
+let bagVersion, groupTimer;
+function endWatch(){
+  clearInterval(groupTimer);
+  groupTimer=null;
+  $("share").textContent="Start a group order";
+}
+function watchGroup(expires){
+  endWatch();
+  $("share").textContent="Manage group order";
+  groupTimer=setInterval(async()=>{
+    if(Date.now()>=expires*1000)return endWatch();
+    if(document.hidden||busy)return;
+    try{
+      const current=await api("cart");
+      if(!current.sharing_until)endWatch();
+      if(current.version!==bagVersion){
+        invalidate();
+        await refresh();
+        notice("Bag updated. Review the new total before confirming.");
+      }
+    }catch{endWatch();}
+  },6000);
+}
+bind($("share"),async()=>{
+  const panel=modal("Group order");
+  if(!$("count").textContent || $("count").textContent==="0"){
+    panel.append(node("p","Add the first dish to choose a restaurant. Then invite friends to add their picks."),
+      button("Choose a restaurant",menus,"primary"));
+    return;
+  }
+  panel.append(node("p","Anyone with the link can see this bag and add dishes for 15 minutes. Your food rules and budget apply. Only you can check out."));
+  const link=node("input");
+  link.readOnly=true;
+  link.setAttribute("aria-label","Group invitation link");
+  link.hidden=true;
+  const copy=button("Copy link",async()=>{
+    link.select();
+    await navigator.clipboard.writeText(link.value);
+    notice("Link copied");
+  },"primary");
+  copy.hidden=true;
+  const stop=button("Stop sharing",async()=>{
+    await api("group",undefined,"DELETE");
+    endWatch();$("modal").close();notice("Link closed");
+  });
+  stop.hidden=!groupTimer;
+  const create=button(groupTimer?"Replace old link":"Create invite link",async()=>{
+    const invite=await api("group",{});
+    link.value=location.origin+"/#join="+invite.key;
+    watchGroup(invite.expires);
+    link.hidden=copy.hidden=stop.hidden=false;
+    create.hidden=true;
+    link.select();
+  },"primary");
+  panel.append(link,row(create,copy,stop));
+});
+
+async function joinParty(key,dish_id){
+  const page=$("party");
+  const bag=await api("group/join",{key,dish_id});
+  const list=node("div",null,"tiles");
+  page.replaceChildren(node("h1",bag.restaurant),node("p","Group order · The host reviews and places the order."),
+    row(node("h2","Shared bag"),node("strong","₹"+bag.total)));
+  for(const d of bag.items)page.append(row(node("span",d.quantity+" × "+d.name),node("b","₹"+d.price*d.quantity)));
+  page.append(row(node("h2","Add your pick"),button("Refresh",()=>joinParty(key))),list);
+  for(const d of bag.menu){
+    const tile=node("article",null,"tile");
+    tile.append(node("h3",d.name),node("small",d.veg_type+" · Spice "+d.spice_level+"/5"),
+      node("small",d.allergens.length?"Contains "+d.allergens.join(", "):"No listed allergens"),
+      row(node("b","₹"+d.price),button("Add +",async()=>{
+        await joinParty(key,d.id);
+        notice(d.name+" added");
+      })));
+    list.append(tile);
+  }
+  if(!bag.menu.length)list.append(node("p","No more dishes fit the host’s budget and preferences."));
+}
+const invitation=new URLSearchParams(location.hash.slice(1)).get("join");
+if(invitation){
+  $("welcome").hidden=true;
+  $("party").hidden=false;
+  $("party").textContent="Opening group order…";
+  joinParty(invitation).catch(()=>$("party").textContent="This invite is unavailable. Ask the host for a fresh link.");
+}else if(sessionStorage[tokenKey])start(sessionStorage[tokenKey]).catch(notice);

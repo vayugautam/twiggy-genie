@@ -1,5 +1,6 @@
 """Transactional commerce shared by REST and MCP."""
 import asyncio
+import hashlib
 import json
 import math
 import secrets
@@ -80,7 +81,7 @@ def combine(*layers):
             result["diet"] = min(result.get("diet", "nonveg"), layer["diet"], key=DIETS.index)
         allergens = layer.get("excluded_allergens", layer.get("allergens", []))
         result["excluded_allergens"] = sorted(set(result["excluded_allergens"]).union(map(normalize, allergens)))
-        result["min_spice_level"] = max(result["min_spice_level"], layer.get("min_spice_level", 1))
+        result["min_spice_level"] = max(result["min_spice_level"], layer.get("min_spice_level") or 1)
     return result
 
 
@@ -262,9 +263,46 @@ def transact(uid, name, args):
             state.pop("preview", None)
             if not lines:
                 state["constraints"] = {}
+                state.pop("invite", None)
+
+        if name == "start_group":
+            if not lines:
+                raise HTTPException(409, "Add a dish to choose a restaurant first.")
+            cart = summarize(db, profile, state)
+            key = secrets.token_urlsafe(32)
+            state["invite"] = hashlib.sha256(key.encode()).hexdigest()
+            state["until"] = time.time() + 900
+            state["venue"] = cart["items"][0]["restaurant_id"]
+            return save({"key": key, "expires": state["until"]})
+        if name == "stop_group":
+            state.pop("invite", None)
+            return save({"active": False})
+        if name == "group":
+            if (not lines or state.get("invite") != args["digest"] or state["until"] <= time.time()):
+                raise HTTPException(404, "This group link has closed.")
+            if args.get("dish_id"):
+                key = args["dish_id"]
+                if lines.get(key, 0) >= 100:
+                    raise HTTPException(409, "Quantity limit reached.")
+                lines[key] = lines.get(key, 0) + 1
+                changed()
+            cart = summarize(db, profile, state)
+            if cart["items"][0]["restaurant_id"] != state["venue"]:
+                raise HTTPException(409, "The host switched restaurants.")
+            rules = combine(profile, state["constraints"])
+            left = rules["budget"] - cart["total"]
+            menu = search(db, profile, dict(rules, restaurant_id=state["venue"],
+                                             max_price=left), True)["items"] if left > 0 else []
+            result = {"restaurant": cart["items"][0]["restaurant_name"],
+                      "menu": menu, "total": cart["total"],
+                      "items": [{k: d[k] for k in ("name", "quantity", "price")} for d in cart["items"]]}
+            return save(result) if args.get("dish_id") else result
 
         if name == "view_cart":
-            return summarize(db, profile, state, False)
+            cart = summarize(db, profile, state, False)
+            if state.get("invite") and state["until"] > time.time():
+                cart["sharing_until"] = state["until"]
+            return cart
         if name in ("clear_cart", "remove_from_cart"):
             if name == "clear_cart":
                 lines.clear()
@@ -279,6 +317,7 @@ def transact(uid, name, args):
                     raise HTTPException(409, "CART_CHANGED")
                 lines.clear()
                 state["constraints"] = {}
+                state.pop("invite", None)
             if name == "update_cart_item" and item.dish_id not in lines:
                 raise HTTPException(404, "ITEM_NOT_FOUND")
             qty = item.quantity + (lines.get(item.dish_id, 0) if name == "add_to_cart" else 0)
@@ -300,6 +339,7 @@ def transact(uid, name, args):
             if qty > 100:
                 raise HTTPException(422, "INVALID_QUANTITY")
             lines[rep.new_dish_id] = qty
+            state.pop("invite", None)
             if rep.constraints:
                 state["constraints"] = combine(state["constraints"], rep.constraints.model_dump())
             changed()
@@ -337,8 +377,45 @@ def authenticated(auth=Depends(HTTPBearer())):
     return current(auth).id
 
 
+@router.post("/group")
+def start_group(uid=Depends(authenticated)):
+    return call(uid, "start_group", {})
+
+
+@router.delete("/group")
+def stop_group(uid=Depends(authenticated)):
+    return call(uid, "stop_group", {})
+
+
+class GroupRequest(BaseModel):
+    key: str = Field(min_length=43, max_length=43)
+    dish_id: str | None = Field(None, pattern=r"^D[0-9]{4}$")
+
+
+@router.post("/group/join")
+def join_group(request: GroupRequest):
+    digest = hashlib.sha256(request.key.encode()).hexdigest()
+    with database.engine.connect() as db:
+        uid = db.scalar(select(carts.c.uid).where(carts.c.state["invite"].as_string() == digest))
+    if not uid:
+        raise HTTPException(404, "This group link has closed.")
+    return call(uid, "group", {"digest": digest, "dish_id": request.dish_id})
+
+
+def meal_window(hour):
+    if 5 <= hour < 11:
+        return "Breakfast", ("idli", "dosa", "paratha", "upma", "poha")
+    if 11 <= hour < 16:
+        return "Lunch", ("rice", "thali", "biryani", "salad", "dal")
+    if 16 <= hour < 19:
+        return "Evening snacks", ("chaat", "samosa", "tikka", "roll", "momo")
+    if 19 <= hour < 23:
+        return "Dinner", ("paneer", "biryani", "curry", "dal", "noodles")
+    return "Late night", ("sandwich", "pizza", "wrap", "roll", "brownie")
+
+
 @router.get("/recommendations")
-def recommendations(uid=Depends(authenticated)):
+def recommendations(uid=Depends(authenticated), mealtime: bool = False):
     """Rank current, eligible dishes using only this user's completed purchases."""
     with database.engine.connect() as db:
         profile = db.scalar(select(users.c.profile).where(users.c.id == uid))
@@ -366,7 +443,11 @@ def recommendations(uid=Depends(authenticated)):
             if cart and item["id"] in cart["lines"]:
                 continue
             options.append(item)
-        options.sort(key=lambda d: (-repeats[d["id"]], -cuisines[d["cuisine"]],
+        meal, keywords = meal_window(time.gmtime(time.time() + 19800).tm_hour)
+        def timely(dish):
+            return mealtime and any(word in dish["name"].casefold() for word in keywords)
+
+        options.sort(key=lambda d: (-repeats[d["id"]], -cuisines[d["cuisine"]], -timely(d),
                                     -d["rating"], d["eta_minutes"], d["id"]))
         picks, seen = [], set()
         for item in options:
@@ -376,11 +457,11 @@ def recommendations(uid=Depends(authenticated)):
             seen.add(base)
             reason = ("Order again" if repeats[item["id"]] else
                       "A cuisine you like" if cuisines[item["cuisine"]] else
-                      "Fits your bag" if rid else "Top rated")
+                      "Fits your bag" if rid else meal if timely(item) else "Top rated")
             picks.append(dict(item, reason=reason))
             if len(picks) == 3:
                 break
-        return {"items": picks}
+        return {"items": picks, "meal": meal}
 
 
 @router.get("/search")
