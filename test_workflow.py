@@ -16,6 +16,8 @@ def test_live_judge_rejects_fallback_and_incomplete_usage():
     usage = {"input_tokens": 250, "output_tokens": 90}
     assert not JudgeAgent.model_ok(usage | {"model_failed": True})
     assert JudgeAgent.model_ok(usage)
+    assert not JudgeAgent.model_ok(usage | {"provider": "gemini", "fallback_from": "groq"})
+    assert not JudgeAgent.model_ok(usage | {"provider": "deterministic"})
 
 
 def test_llm_providers_are_disabled_by_default():

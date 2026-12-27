@@ -398,7 +398,7 @@ async def interpret(message, usage, *, edit=False):
                     if strict:
                         try:
                             result = await _groq_request(model, usage,
-                                model=model_id, temperature=0, max_completion_tokens=512,
+                                model=model_id, temperature=0, reasoning_effort="low", max_completion_tokens=1024,
                                 response_format=strict_extraction(schema, edit), messages=messages)
                         except BadRequestError as first_error:
                             body = getattr(first_error, "body", None)
@@ -413,11 +413,11 @@ async def interpret(message, usage, *, edit=False):
                             retry_messages = [
                                 {"role": "system", "content": prompt
                                  + " Return a JSON object matching this schema: "
-                                 + json.dumps(schema)},
+                                 + json.dumps(strict_extraction(schema, edit)["json_schema"]["schema"])},
                                 messages[1],
                             ]
                             result = await _groq_request(model, usage,
-                                model=model_id, temperature=0, max_completion_tokens=512,
+                                model=model_id, temperature=0, reasoning_effort="low", max_completion_tokens=512,
                                 response_format={"type": "json_object"}, messages=retry_messages)
                         raw = result.choices[0].message.content
                     else:

@@ -87,6 +87,11 @@ def test_groq_structured_output_retries_invalid_json(monkeypatch):
     assert len(calls) == 2
     assert calls[1]["response_format"] == {"type": "json_object"}
     assert calls[1]["max_completion_tokens"] == 512
+    assert calls[0]["max_completion_tokens"] >= 1024
+    assert all(call["reasoning_effort"] == "low" for call in calls)
+    import json
+    retry_schema = json.loads(calls[1]["messages"][0]["content"].split("matching this schema: ")[1])
+    assert retry_schema == calls[0]["response_format"]["json_schema"]["schema"]
     assert not usage.get("model_failed")
 
 

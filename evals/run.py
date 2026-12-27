@@ -10,7 +10,7 @@ from statistics import mean
 import subprocess
 import sys
 import tempfile
-from time import perf_counter
+from time import perf_counter, sleep
 from zipfile import ZipFile
 
 from lessons import MemoryAgent
@@ -85,7 +85,8 @@ class JudgeAgent:
 
     @staticmethod
     def model_ok(usage):
-        return (not usage.get("model_failed") and usage.get("input_tokens", 0) > 0
+        return (usage.get("provider", "groq") == "groq" and not usage.get("fallback_from")
+                and not usage.get("model_failed") and usage.get("input_tokens", 0) > 0
                 and usage.get("output_tokens", 0) > 0)
 
     def checkout(self, client):
@@ -294,11 +295,18 @@ class OrchestratorAgent:
             worker = ChatWorker(client)
             completed = {result["id"] for result in results}
             stop_reason = None
+            next_case = 0
             for case in target_cases:
                 if case["id"] in completed:
                     continue
                 pacing_delay_ms = 0
                 started = perf_counter()
+                if live:
+                    # Remote model calls happen in Render's process, outside the local pacer.
+                    if next_case > started:
+                        sleep(next_case - started)
+                        pacing_delay_ms = round((perf_counter() - started) * 1000)
+                    next_case = perf_counter() + pace_seconds
                 answer = {}
                 usage = {}
                 evidence = {}
@@ -307,7 +315,7 @@ class OrchestratorAgent:
                     answer, cart, orders, profile = worker.run(case)
                     usage = answer.get("usage", {})
                     if live_mode:
-                        pacing_delay_ms = usage.get("pacing_delay_ms", 0)
+                        pacing_delay_ms += usage.get("pacing_delay_ms", 0)
                         pacing_delays.append(pacing_delay_ms)
                         pacing_recorded = True
                     if live_mode and usage.get("model_status") == 429:
@@ -400,7 +408,8 @@ class OrchestratorAgent:
             summary.update(endpoint=base, model_responses=sum(judge.model_ok(r["usage"]) for r in results),
                            model=sorted({r["usage"]["model"] for r in results if r["usage"].get("model")}),
                            provider_fallbacks=(
-                               sum(bool(r["usage"].get("fallback_from")) for r in results)
+                               sum(bool(r["usage"].get("fallback_from")) or
+                                   r["usage"].get("provider") in ("deterministic", "gemini") for r in results)
                                + len(rate_limit_events)
                            ),
                            rate_limit_errors=rate_limit_errors,

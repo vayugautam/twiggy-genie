@@ -46,6 +46,13 @@ def test_progress_arrives_before_turn_finishes(monkeypatch):
     asyncio.run(check())
 
 
+def test_render_revision(client, monkeypatch):
+    monkeypatch.setenv("RENDER_GIT_COMMIT", "abc123")
+    response = client.get("/health")
+    assert response.json() == {"status": "ok"}
+    assert response.headers["X-Twiggy-Revision"] == "abc123"
+
+
 def test_live_trace_matches_real_tools(client):
     for message, success in [("add D0001", True), ("add D0001", False)]:
         response = client.post("/api/chat", json={"message": message},

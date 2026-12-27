@@ -6,7 +6,7 @@ from typing import Literal
 from uuid import uuid4
 
 import jwt
-from fastapi import Depends, FastAPI, HTTPException, Query
+from fastapi import Depends, FastAPI, HTTPException, Query, Response
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from pwdlib import PasswordHash
 from pydantic import BaseModel, ConfigDict, EmailStr, Field, field_validator
@@ -82,9 +82,11 @@ def current(auth: HTTPAuthorizationCredentials = Depends(HTTPBearer())):
 
 
 @app.get("/health")
-def health():
+def health(response: Response):
     with engine.connect() as db:
         db.execute(select(1))
+    if revision := os.getenv("RENDER_GIT_COMMIT"):
+        response.headers["X-Twiggy-Revision"] = revision
     return {"status": "ok"}
 
 
