@@ -559,6 +559,50 @@ def test_planner_http_errors_never_change_cart(
         assert "also-must-not-appear-in-logs" not in caplog.text
 
 
+def test_planner_400_search_falls_back_to_deterministic(tmp_path, monkeypatch):
+    import groq
+    import httpx
+
+    engine = create_engine(f"sqlite:///{tmp_path}/planner-400-search.db")
+    for module in (main, database):
+        monkeypatch.setattr(module, "engine", engine)
+
+    class FailedClient:
+        async def __aenter__(self):
+            from types import SimpleNamespace
+            return SimpleNamespace(chat=SimpleNamespace(completions=self))
+
+        async def __aexit__(self, *args):
+            pass
+
+        async def create(self, **kwargs):
+            response = httpx.Response(400, request=httpx.Request("POST", "https://example.org"))
+            raise groq.BadRequestError(
+                "synthetic planner 400",
+                response=response,
+                body={"error": {"code": "json_validate_failed", "message": "synthetic"}},
+            )
+
+    monkeypatch.setattr(groq, "AsyncGroq", lambda **kwargs: FailedClient())
+    monkeypatch.setenv("GROQ_API_KEY", "test-only")
+    monkeypatch.delenv("GEMINI_API_KEY", raising=False)
+    with TestClient(main.app) as client:
+        token = client.post("/api/eval/token", json={"city": "Bengaluru", "diet": "veg", "budget": 500}).json()["token"]
+        client.headers["authorization"] = "Bearer " + token
+
+        before = client.get("/api/cart").json()
+        response = client.post("/api/chat", json={"message": "show South Indian food"})
+
+        assert response.status_code == 200
+        body = response.json()
+        assert "search_restaurants" in [step["tool"] for step in body["trace"]]
+        assert body["data"].get("items"), body["reply"]
+        assert any("south" in (item.get("name", "") + " " + item.get("cuisine", "")).lower()
+                   for item in body["data"]["items"])
+        assert client.get("/api/cart").json() == before
+        assert not client.get("/api/orders").json()["orders"]
+
+
 def test_vague_and_unknown_adds_clarify_without_cart_changes(tmp_path, monkeypatch):
     engine = create_engine(f"sqlite:///{tmp_path}/unresolved-targets.db")
     for module in (main, database):

@@ -459,8 +459,16 @@ async def interpret(message, usage, *, edit=False):
                 type(exc).__name__,
             )
             return _deterministic_fallback(message, usage, edit)
+        status = getattr(exc, "status_code", None) or getattr(exc, "code", None)
+        if status == 400 and not edit:
+            # Read-only search: fall back to the deterministic parser instead of failing.
+            # Only fall back when the deterministic parse yields a concrete query,
+            # so vague/unknown requests still surface as planner failures.
+            fallback_q, _ = parse(message)
+            if fallback_q.strip():
+                return _deterministic_fallback(message, usage, edit)
         usage["model_failed"] = True
-        usage["model_status"] = getattr(exc, "status_code", None) or getattr(exc, "code", None)
+        usage["model_status"] = status
         logger.warning("Genie planner failed: %s (status=%s)",
                        type(exc).__name__, usage["model_status"])
         return "", {}
