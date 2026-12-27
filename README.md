@@ -68,6 +68,16 @@ Genie remembers the last dish, quantity and displayed choices in the current cha
 
 The app keeps a separate bag for each delivery city. Switching cities invalidates the old preview. For an explicit request to empty the bag and add a dish, Genie searches first and passes the current cart version to MCP so the change succeeds or fails as a single transaction. Ambiguous combinations need clarification.
 
+## AI usage log
+
+I chose Python and FastAPI for the backend and Neon PostgreSQL for storage. My first priority was making ordering reliable through MCP, whether someone used Genie or an external assistant. I used OpenAI Codex to develop the commerce API, MCP tools and chat interface, and to run tests and deploy the app to Render. I also used a second AI-generated prototype as a design reference when refining the frontend.
+
+I asked Codex to run all 40 supplied intents and create 40 additional adversarial cases. When Groq hit rate limits, I asked for Gemini as a backup. I also wanted to measure how often Groq itself completed the task. Codex implemented the fallback and updated the evaluator to check the provider and token counts for each case.
+
+Once the offline suite passed, I tried ordering in the app myself. One conversation exposed a gap the sample suite had missed. Genie correctly blocked two ₹405 portions against a ₹500 budget, but when I asked for a cheaper option, it forgot what I wanted.
+
+I shared that conversation with Codex and asked it to replay the same turns after fixing the problem. Codex updated the agent to remember the dish and quantity, search for replacements within the total budget and wait for a selection before changing the bag. The replay found two portions for ₹462. Codex added [regression tests](test_genie.py) for this flow.
+
 ## Verification
 
 ### Evaluation results summary
