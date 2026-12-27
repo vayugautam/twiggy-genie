@@ -283,21 +283,22 @@ $("edit").onclick=$("city").onclick=$("prefs").onclick=preferences;
 function invalidate(){
   document.querySelectorAll(".consent").forEach(b=>b.remove());
 }
-function tiles(box,items){
+function tiles(box,items,swapQuantity=0){
   box.replaceChildren();
   if(!items.length)box.append(node("p","No more matches within your budget and preferences."));
   for(const d of items){
     const card=node("article",null,"tile");
-    const add=button("Add +",()=>{
+    const action=swapQuantity?"Replace × "+swapQuantity:"Add +";
+    const add=button(action,()=>{
       if($("modal").open)$("modal").close();
-      return ask("add "+(d.id||d.dish_id),"Add "+d.name);
+      return ask((swapQuantity?"swap in ":"add ")+(d.id||d.dish_id),action+" "+d.name);
     });
-    add.setAttribute("aria-label","Add "+d.name);
+    add.setAttribute("aria-label",action+" "+d.name);
     card.append(row(node("span",d.reason||d.cuisine,"badge"),node("span","★ "+d.rating,"stars")),
       node("h3",d.name),node("div",d.restaurant_name,"meta"),
       node("div",[diets[d.veg_type]||d.veg_type,d.eta_minutes+" min","Spice "+d.spice_level+"/5"].join(" · "),"meta"));
     if(d.allergens?.length)card.append(node("div","Contains "+d.allergens.join(", ").replaceAll("_"," "),"allergy"));
-    card.append(row(node("strong","₹"+d.price),add));
+    card.append(row(node("strong","₹"+d.price*(swapQuantity||1)),add));
     box.append(card);
   }
 }
@@ -549,9 +550,10 @@ function showIssue(bubble,reply,code){
   icon.setAttribute("aria-hidden","true");
   const copy=node("div",null,"issue-copy");
   copy.append(node("strong",info[0]),node("p",reply.textContent||info[2]));
-  card.append(icon,copy,button("Try another",()=>ask(info[3]),"issue-action"));
+  const action=code==="BUDGET_EXCEEDED"?"Find cheaper options":"Try another";
+  card.append(icon,copy,button(action,()=>ask(info[3]),"issue-action"));
   card.setAttribute("role","status");
-  card.setAttribute("aria-label",info[0]+". "+info[2]);
+  card.setAttribute("aria-label",info[0]+". "+(reply.textContent||info[2]));
   bubble.append(card);
 }
 async function ask(message,caption=message){
@@ -591,7 +593,7 @@ async function ask(message,caption=message){
     if(options.length){
       reply.textContent=result.reply.split("\n").filter(line=>!/^D\d+ · /.test(line)).join("\n");
       const list=node("div",null,"tiles");
-      tiles(list,options.slice(0,5));
+      tiles(list,options.slice(0,5),data.swap_quantity);
       bubble.append(list);
     }
     if("speechSynthesis" in window){

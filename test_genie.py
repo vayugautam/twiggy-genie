@@ -841,3 +841,186 @@ def test_city_change_updates_search_and_reply(tmp_path, monkeypatch):
         delhi_rids = {r["id"] for r in client.get("/api/restaurants?city=Delhi").json()}
         assert rids.issubset(delhi_rids)
 
+
+
+def test_cuisine_discovery_across_cities(tmp_path, monkeypatch):
+    engine = create_engine(f"sqlite:///{tmp_path}/cuisine-discovery.db")
+    monkeypatch.delenv("GROQ_API_KEY", raising=False)
+    monkeypatch.delenv("GEMINI_API_KEY", raising=False)
+    for module in (database, main):
+        monkeypatch.setattr(module, "engine", engine)
+    with TestClient(main.app) as client:
+        token = client.post("/api/eval/token", json={"city": "Bengaluru", "diet": "veg", "budget": 2000}).json()["token"]
+        client.headers["authorization"] = "Bearer " + token
+
+        si = client.post("/api/chat", json={"message": "Show South Indian food"}).json()
+        assert si["data"].get("items"), si["reply"]
+        assert any("south" in (i.get("cuisine", "") + " " + i.get("name", "")).lower()
+                   for i in si["data"]["items"])
+
+        client.patch("/api/profile", json={"city": "Mumbai"})
+        dosa = client.post("/api/chat", json={"message": "Find dosa near me"}).json()
+        assert dosa["data"].get("items"), dosa["reply"]
+        assert any("dosa" in i.get("name", "").lower() for i in dosa["data"]["items"])
+
+        client.patch("/api/profile", json={"city": "Delhi"})
+        ni = client.post("/api/chat", json={"message": "North Indian food"}).json()
+        assert ni["data"].get("items"), ni["reply"]
+        assert any("north" in (i.get("cuisine", "") + " " + i.get("name", "")).lower()
+                   for i in ni["data"]["items"])
+
+        client.patch("/api/profile", json={"city": "Bengaluru"})
+        override = client.post("/api/chat", json={"message": "Find South Indian restaurants in Mumbai"}).json()
+        assert override["data"].get("items"), override["reply"]
+        mumbai_rids = {r["id"] for r in client.get("/api/restaurants?city=Mumbai").json()}
+        rids = {i["restaurant_id"] for i in override["data"]["items"]}
+        assert rids.issubset(mumbai_rids)
+
+        before = client.get("/api/cart").json()
+        vague = client.post("/api/chat", json={"message": "show me something tasty"}).json()
+        assert not vague["data"].get("items")
+        assert client.get("/api/cart").json() == before
+
+        kanpur = client.post("/api/chat", json={"message": "Find South Indian restaurants in Kanpur"}).json()
+        assert not kanpur["data"].get("items")
+        assert "kanpur" in kanpur["reply"].lower() or "listings" in kanpur["reply"].lower()
+
+
+def test_patch_profile_budget_resets_stale_rule_budget(tmp_path, monkeypatch):
+    engine = create_engine(f"sqlite:///{tmp_path}/budget-reset.db")
+    for module in (database, main):
+        monkeypatch.setattr(module, "engine", engine)
+    with TestClient(main.app) as client:
+        token = client.post("/api/eval/token", json={"city": "Bengaluru", "budget": 500}).json()["token"]
+        client.headers["authorization"] = "Bearer " + token
+        # conversational budget of 500 is set, then profile budget is lowered to 150
+        client.post("/api/chat", json={"message": "under 500"})
+        patched = client.patch("/api/profile", json={"budget": 150}).json()
+        assert patched["budget"] == 150
+        # A search must honour the saved 150, not the stale 500.
+        # (dosa costs >150; with the stale 500 it still returns dosa)
+        response = client.post("/api/chat", json={"message": "dosa"}).json()
+        items = response["data"].get("items", [])
+        assert all(i["price"] <= 150 for i in items), [i["price"] for i in items]
+
+
+def test_add_one_more_increments_last_added_item(tmp_path, monkeypatch):
+    engine = create_engine(f"sqlite:///{tmp_path}/add-one-more.db")
+    for module in (database, main):
+        monkeypatch.setattr(module, "engine", engine)
+    with TestClient(main.app) as client:
+        token = client.post("/api/eval/token", json={"city": "Bengaluru", "budget": 5000}).json()["token"]
+        client.headers["authorization"] = "Bearer " + token
+        client.post("/api/chat", json={"message": "add dosa"})
+        cart = client.get("/api/cart").json()
+        assert len(cart["items"]) == 1, cart
+        client.post("/api/chat", json={"message": "add one more"})
+        cart = client.get("/api/cart").json()
+        assert len(cart["items"]) == 1, cart
+        assert cart["items"][0]["quantity"] == 2, cart
+        client.post("/api/chat", json={"message": "one more same item"})
+        cart = client.get("/api/cart").json()
+        assert len(cart["items"]) == 1, cart
+        assert cart["items"][0]["quantity"] == 3, cart
+
+
+def test_show_cheaper_option_searches_but_does_not_change_cart(tmp_path, monkeypatch):
+    engine = create_engine(f"sqlite:///{tmp_path}/cheaper-option.db")
+    for module in (database, main):
+        monkeypatch.setattr(module, "engine", engine)
+    with TestClient(main.app) as client:
+        token = client.post("/api/eval/token", json={"city": "Bengaluru", "budget": 5000}).json()["token"]
+        client.headers["authorization"] = "Bearer " + token
+        client.post("/api/chat", json={"message": "add dosa"})
+        before = client.get("/api/cart").json()
+        assert len(before["items"]) == 1
+        response = client.post("/api/chat", json={"message": "show me a cheaper option"}).json()
+        after = client.get("/api/cart").json()
+        assert after == before, (before, after)
+
+
+def test_stale_lower_budget_does_not_over_restrict_after_profile_raise(tmp_path, monkeypatch):
+    engine = create_engine(f"sqlite:///{tmp_path}/budget-stale-low.db")
+    for module in (database, main):
+        monkeypatch.setattr(module, "engine", engine)
+    with TestClient(main.app) as client:
+        # Chennai has open vegetarian biryani restaurants in the supplied catalogue.
+        token = client.post("/api/eval/token", json={"city": "Chennai", "budget": 500}).json()["token"]
+        client.headers["authorization"] = "Bearer " + token
+        client.post("/api/chat", json={"message": "under 200"})  # stale low budget
+        client.patch("/api/profile", json={"budget": 1000})
+        # biryani is 228-343, so a stale 200 would wrongly exclude it; 1000 should include it
+        response = client.post("/api/chat", json={"message": "biryani"}).json()
+        items = response["data"].get("items", [])
+        assert items, response["reply"]
+        assert any(i["price"] > 200 for i in items)
+        assert all(i["price"] <= 1000 for i in items)
+
+
+@pytest.fixture
+def conversation(tmp_path, monkeypatch):
+    engine = create_engine(f"sqlite:///{tmp_path}/conversation.db")
+    for module in (database, main):
+        monkeypatch.setattr(module, "engine", engine)
+    for key in ("GROQ_API_KEY", "GEMINI_API_KEY"):
+        monkeypatch.delenv(key, raising=False)
+    with TestClient(main.app) as client:
+        token = client.post("/api/eval/token", json={"city":"Chennai", "budget":500}).json()["token"]
+        client.headers["authorization"] = "Bearer " + token
+
+        def ask(message):
+            return client.post("/api/chat", json={"message":message}).raise_for_status().json()
+
+        yield client, ask
+        assert not client.get("/api/orders").json()["orders"]
+
+
+def test_recovery_keeps_quantity_and_swaps_only_after_selection(conversation):
+    client, ask = conversation
+    assert ask("order panner")["data"]["total"] == 405
+    for edit in ("order paneer", "make it two", "add one more", "one more same item"):
+        blocked = ask(edit)
+        assert blocked["issue"] == "BUDGET_EXCEEDED"
+        assert "₹810" in blocked["reply"] and "₹310" in blocked["reply"]
+    for prompt in ("yes", "show me a cheaper option within my budget",
+                   "show me any cheeper paneer item and order it in quanitity of 2"):
+        choices = ask(prompt)["data"]
+        assert choices["swap_quantity"] == 2 and choices["items"]
+        assert all("paneer" in d["name"].lower() and d["price"] <= 250 for d in choices["items"])
+        assert client.get("/api/cart").json()["total"] == 405
+    assert not ask("yes")["confirm"]
+    result = ask("first")
+    assert result["confirm"] and result["data"]["total"] <= 500
+    assert [d["quantity"] for d in result["data"]["items"]] == [2]
+
+
+def test_restart_checks_replacement_before_discarding_bag(conversation):
+    client, ask = conversation
+    ask("order paneer")
+    before = client.get("/api/cart").json()
+    for request in ("clear cart then add two dosa under 1", "empty my bag and then add two or three paneer",
+                    "clear the bag and then add dosa and pizza", "don't add one more"):
+        assert not ask(request)["confirm"]
+        assert client.get("/api/cart").json() == before
+    result = ask("empty the bag and then add two cheaper paneer items under 500")
+    assert result["confirm"] and result["data"]["total"] == 462
+    assert result["data"]["items"][0]["quantity"] == 2
+    ask("clear the bag")
+    assert not client.get("/api/cart").json()["items"]
+
+
+def test_city_switch_keeps_bags_separate_and_forgets_consent(conversation):
+    client, ask = conversation
+    ask("order paneer")
+    client.patch("/api/profile", json={"city":"Delhi"})
+    assert not ask("yes")["trace"]
+    assert not client.get("/api/cart").json()["items"]
+    assert ask("something north india")["data"]["items"]
+    assert ask("add kadai paneer (regular)")["data"]["total"] == 409
+    assert "₹818" in ask("one more same item")["reply"]
+    choices = ask("show me a cheaper option within my budget")["data"]["items"]
+    assert choices and all(i["price"] <= 250 for i in choices)
+    client.delete("/api/cart")
+    assert not ask("swap in " + choices[0]["id"])["confirm"]
+    client.patch("/api/profile", json={"city":"Chennai"})
+    assert client.get("/api/cart").json()["total"] == 405

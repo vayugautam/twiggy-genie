@@ -56,13 +56,19 @@ Set DATABASE_URL locally to the Neon PostgreSQL connection string with SSL enabl
 
 Publish the code without the ZIP, .env or database. Create a Render Blueprint from render.yaml with the same DATABASE_URL. Verify /health and repeat the evaluator flow. Use one worker for initial setup.
 
+## Conversational ordering
+
+Genie remembers the last dish, quantity and displayed choices in the current chat session. When an edit exceeds the budget, the reply explains the total and shortfall. The cheaper options action searches for replacements using the requested portion count and the remaining budget. Choose a replacement to see a fresh preview. Only a separate confirmation can place the order.
+
+The app keeps a separate bag for each delivery city. Switching cities invalidates the old preview. For an explicit request to empty the bag and add a dish, Genie searches first and passes the current cart version to MCP so the change succeeds or fails as a single transaction. Ambiguous combinations need clarification.
+
 ## Verification
 
 ### Evaluation results summary
 
 | Suite | Mode / Model | Passed | Constraint violations | Avg tools | Mean latency | P95 latency | Tokens | Cost | Retries | Report |
 |---|---|---:|---:|---:|---:|---:|---:|---:|---:|---|
-| Supplied intents (40) | Offline (providers blocked) | 40/40 | 0 | 1.23 (49 total) | 140 ms | 232 ms | 0 | ₹0 | 0 | [results.json](evals/results.json) |
+| Supplied intents (40) | Offline (providers blocked) | 40/40 | 0 | 1.23 (49 total) | 145 ms | 271 ms | 0 | ₹0 | 0 | [results.json](evals/results.json) |
 | Supplied intents (40) | Local live, Groq 120B (partial) | 5/40 (5 model responses) | 0 | — | — | — | 3,683 | N/A | 2 rate-limit errors | [live-local-openai-gpt-oss-120b.json](evals/live-local-openai-gpt-oss-120b.json) |
 | Supplied intents (40) | Local live, Groq 20B (commit `3309f778`, dirty worktree) | 0/40 (40 provider failures) | 0 | 1.23 (49 total) | 314 ms | 419 ms | 0 | N/A | 0 fallback / 0 rate-limit | [live-local-openai-gpt-oss-20b.json](evals/live-local-openai-gpt-oss-20b.json) |
 | Supplied intents (40) | Local live, Groq 120B comparison (same commit) | 36/40 | 0 | 1.23 (49 total) | 938 ms | 1,527 ms | 23,211 | N/A | 0 fallback / 0 rate-limit | [live-local-openai-gpt-oss-120b.json](evals/live-local-openai-gpt-oss-120b.json) |

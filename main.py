@@ -124,8 +124,19 @@ def profile(user=Depends(current)):
 
 @app.patch("/api/profile")
 def update(body: Preferences, user=Depends(current)):
-    merged = user.profile | body.model_dump(exclude_unset=True)
     with engine.begin() as db:
+        old = db.scalar(select(users.c.profile).where(users.c.id == user.id).with_for_update())
+        merged = old | body.model_dump(exclude_unset=True)
+        if old["city"] != merged["city"]:
+            carts = commerce.carts
+            state = db.scalar(select(carts.c.state).where(carts.c.uid == user.id))
+            if state:
+                # Keep a separate bag per city, never carry over a checkout approval.
+                saved = state.get("saved_by_city", {})
+                saved[old["city"]] = {k: state[k] for k in ("lines", "constraints")}
+                active = saved.pop(merged["city"], {"lines": {}, "constraints": {}})
+                active.update(saved_by_city=saved, version=state["version"] + 1)
+                db.execute(carts.update().where(carts.c.uid == user.id).values(state=active))
         db.execute(users.update().where(users.c.id == user.id).values(profile=merged))
     return merged
 

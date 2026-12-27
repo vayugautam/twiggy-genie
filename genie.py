@@ -10,7 +10,7 @@ import threading
 from collections import OrderedDict
 from time import perf_counter
 
-from commerce import Constraints, combine
+from commerce import Constraints, CENTERS as COMMERCE_CENTERS, combine
 from mcp_tools import connect, endpoint, lifespan
 
 logger = logging.getLogger(__name__)
@@ -61,11 +61,30 @@ CONSTRAINT_KEYS = (
     "budget", "diet", "excluded_allergens",
     "max_eta_minutes", "min_spice_level", "max_spice_level",
 )
-SEARCH_KEYS = CONSTRAINT_KEYS + ("cuisine", "min_rating")
+SEARCH_KEYS = CONSTRAINT_KEYS + ("cuisine", "min_rating", "city")
 FILLER_WORDS = {
     "swap", "replace", "switch", "change", "the", "my", "a", "an",
     "dish", "item", "option", "please", "it", "that", "this", "one",
 }
+CITIES = {
+    "bengaluru": "Bengaluru", "bangalore": "Bengaluru",
+    "mumbai": "Mumbai", "bombay": "Mumbai",
+    "delhi": "Delhi", "new delhi": "Delhi",
+    "hyderabad": "Hyderabad",
+    "chennai": "Chennai", "madras": "Chennai",
+    "pune": "Pune",
+    "kanpur": "Kanpur",
+}
+SPELLINGS = {
+    "panner": "paneer", "paner": "paneer", "paneeer": "paneer",
+    "cheeper": "cheaper", "cheper": "cheaper", "quanitity": "quantity",
+    "quanity": "quantity", "biriyani": "biryani", "briyani": "biryani",
+    "dosaa": "dosa", "idly": "idli", "piza": "pizza",
+}
+CUISINE_KEYWORDS = [
+    "south indian", "north indian", "chinese", "italian", "mexican",
+    "street food", "healthy", "seafood", "biryani", "desserts", "dessert",
+]
 
 
 def constraint_payload(rules):
@@ -74,7 +93,7 @@ def constraint_payload(rules):
 
 def merge_rules(base, extra):
     merged = combine(base, extra)
-    for key in ("cuisine", "min_rating"):
+    for key in ("cuisine", "min_rating", "city"):
         if extra.get(key) is not None:
             merged[key] = extra[key]
         elif base.get(key) is not None:
@@ -122,7 +141,7 @@ def requested_count(text):
     if hindi_prefix:
         return COUNTS[hindi_prefix[1]]
     match = re.search(
-        r"\b(?:make (?:it|that)|set|(?:change|update)(?:\s+(?:it|that|quantity))?\s+to|order|add|for|get me|buy|take|i want)\s+(" + COUNT + r")\b",
+        r"\b(?:quantity(?: of)?|make (?:it|that)|set|(?:change|update)(?:\s+(?:it|that|quantity))?\s+to|order|add|for|get me|buy|take|i want)\s+(" + COUNT + r")\b",
         text,
     )
     if not match:
@@ -136,6 +155,23 @@ def requested_count(text):
 def browse_only(text):
     return bool(re.match(r"(?:just )?(show|compare|find|browse|list|suggest|recommend)\b", text)
                 or re.search(r"\b(?:do not|don't|don’t|never|without)\s+(?:add|change|update|modify|order|buy|remove|replace|swap)\w*\b", text))
+
+
+def normalize_request(text):
+    # Only correct known food and modifier spellings, never consent.
+    text = re.sub(r"\b\w+\b", lambda m: SPELLINGS.get(m[0], m[0]), text)
+    return re.sub(r"\b(north|south) india\b", r"\1 indian", text)
+
+
+def is_increment_more(text):
+    return re.fullmatch(r"(?:please )?(?:add |get me |take |order |i want |i'd like )?"
+                        r"(?:one more|another one|more of that)(?: (?:of )?(?:the )?(?:same|that)(?: item| dish)?)?"
+                        r"(?: please)?", text)
+
+
+def is_cheaper_option(text):
+    return (re.search(r"\b(?:cheaper|less expensive|lower price|affordable)\b", text)
+            and not re.search(r"\b(?:swap|replace|switch|change)\b", text))
 
 
 def parse(text):
@@ -173,8 +209,23 @@ def parse(text):
                       r"peanut chikki|(?:lemon|jeera|schezwan fried) rice|medu vada|rava upma|"
                       r"dosa|pizza|burger|chinese|north indian|south indian|"
                       r"paneer|biryani|chicken|thali|noodles|rice|salad|idli|dal|vada|"
-                      r"dessert|brownie|gulab jamun|rasmalai|custard|fish|crab|prawn|coke", text)
+                      r"dessert|brownie|gulab jamun|rasmalai|custard|fish|crab|prawn|coke", text, re.IGNORECASE)
     q = query[0] if query else ""
+    # Dishes can appear across cuisines. Filter only by an explicit cuisine.
+    lowered = text.lower()
+    for cuisine in CUISINE_KEYWORDS:
+        if cuisine in lowered and cuisine not in ("dessert", "desserts", "biryani"):
+            rules["cuisine"] = cuisine.title()
+            break
+    if not q:
+        match = re.search(r"\b(?:pav bhaji|paratha|chole|naan|momos|pasta|samosa|uttapam)\b", text)
+        if match:
+            q = match[0]
+    # City extraction
+    for alias, canonical in CITIES.items():
+        if re.search(r"\b" + re.escape(alias) + r"\b", lowered):
+            rules["city"] = canonical
+            break
     return q, rules
 
 
@@ -532,6 +583,8 @@ class Turn:
 
     async def preview(self, preview=None):
         cart = preview or await self.run("preview_order")
+        self.state.pop("retry", None)
+        self.state.pop("swap", None)
         self.state["pending"] = cart["confirmation_id"]
         lines = ", ".join(f"{d['quantity']} × {d['name']}" for d in cart["items"])
         question = ("This exceeds ₹2,000. Confirm again?" if preview else "Place the order?")
@@ -651,10 +704,149 @@ class Turn:
         self.state["rules"] = rep_rules
         return await self.preview()
 
+    def remember_choices(self, items):
+        self.state.pop("swap", None)
+        self.state["choices"] = [d["id"] for d in items]
+        names = {}
+        for dish in items:
+            names.setdefault(dish["name"].casefold(), []).append(dish["id"])
+        self.state["names"] = names
+
+    def budget_reply(self, cart, key, quantity, rules, profile):
+        target = next((d for d in cart["items"] if d["id"] == key), None)
+        if not target:
+            raise Blocked("ITEM_NOT_FOUND")
+        budget = combine(profile, cart["constraints"], rules)["budget"]
+        total = cart["total"] + (quantity - target["quantity"]) * target["price"]
+        if total > budget:
+            self.state["retry"] = (cart["version"], key, quantity, rules)
+            self.state["offer_cheaper"] = True
+            return self.answer(
+                f"{quantity} × {target['name']} would bring your total to ₹{total}, "
+                f"₹{total-budget} over your ₹{budget} budget. Your bag is unchanged. "
+                "Would you like cheaper replacements?", issue="BUDGET_EXCEEDED")
+
+    async def resize(self, cart, key, quantity, rules, profile):
+        blocked = self.budget_reply(cart, key, quantity, rules, profile)
+        if blocked:
+            return blocked
+        await self.run("update_cart_item", dish_id=key, quantity=quantity, constraints=constraint_payload(rules))
+        self.state.update(rules=rules, last_added=key)
+        return await self.preview()
+
+    async def alternatives(self, text, profile, amount):
+        cart = await self.run("view_cart")
+        items = cart["items"]
+        query, parsed = parse(text)
+        retry = self.state.get("retry")
+        if retry and retry[0] != cart["version"]:
+            retry = None
+        key = retry[1] if retry else self.state.get("last_added")
+        target = next((i for i in items if i["id"] == key), None)
+        if not target and len(items) == 1:
+            target = items[0]
+        if not target and items:
+            return self.answer("Which dish should I replace?")
+        if not target and not query:
+            query = self.state.get("last_query", "")
+            if not query:
+                return self.answer("Which dish should I look for?")
+        qty = amount if amount is not None else (retry[2] if retry else target["quantity"] if target else 1)
+        if not 1 <= qty <= 100:
+            return self.answer("Please specify one whole quantity from 1 to 100.")
+        rules = merge_rules(retry[3] if retry else self.state.get("rules", {}), parsed)
+        rules = merge_rules(rules, cart["constraints"])
+        ceiling = combine(profile, rules)["budget"]
+        remaining = ceiling - cart["total"]
+        if target:
+            remaining += target["price"] * target["quantity"]
+            query = query or parse(target["name"].casefold())[0] or target["name"].split()[0]
+        cap = remaining // qty
+        if target:
+            cap = min(cap, target["price"] - 1)
+        self.remember_choices([])
+        if cap < 1:
+            return self.answer("There’s no room in this budget. Would you like fewer portions?")
+        filters = constraint_payload(rules)
+        if rules.get("min_rating") is not None:
+            filters["min_rating"] = rules["min_rating"]
+        filters.pop("budget", None)
+        filters.update(max_price=cap, include_other_restaurants=len(items) <= 1)
+        found = await self.run("search_restaurants", q=query, **filters)
+        note = ""
+        if not found["items"] and target:
+            note = f"No cheaper {query} fits at ₹{cap} each. "
+            found = await self.run("search_restaurants", q="", **filters)
+        choices = found["items"]
+        self.remember_choices(choices)
+        if not choices:
+            return self.answer(f"I found no cheaper match at ₹{cap} each. Your bag is unchanged. "
+                               "Would you like fewer portions?")
+        self.state["choice_quantity"] = qty
+        if target:
+            self.state["swap"] = dict(version=cart["version"], old=target["id"], quantity=qty, rules=rules)
+            self.data["swap_quantity"] = qty
+        options = "\n".join(f"{d['id']} · {d['name']} · ₹{d['price'] * qty}" for d in choices)
+        action = f"replace {target['name']} with" if target else "add"
+        return self.answer(f"{note}Totals for {qty} within ₹{ceiling}. Your bag is unchanged.\n"
+                           f"{options}\nWhich would you like to {action}?")
+
+    async def pick_swap(self, selected):
+        swap = self.state.get("swap")
+        if not swap or selected not in self.state.get("choices", []):
+            return self.answer("Those options have expired. Ask for cheaper options again.")
+        self.state.pop("swap", None)
+        await self.run("replace_cart_item", old_dish_id=swap["old"], new_dish_id=selected,
+                       expected_version=swap["version"],
+                       quantity=swap["quantity"], constraints=constraint_payload(swap["rules"]))
+        self.state.update(last_added=selected, rules=swap["rules"])
+        return await self.preview()
+
+    async def restart_cart(self, request, profile):
+        query, rules = parse(request)
+        count = requested_count(request)
+        qty = 1 if count is None else count
+        if (not re.match(r"(?:add|order|get me|buy)\b", request) or browse_only(request)
+                or re.search(r"\b(?:not|don't|never|except|instead|cancel)\b", request)
+                or rules.get("city", profile["city"]) != profile["city"]
+                or not query or not 1 <= qty <= 100 or re.search(r"\b(?:then|and|or|confirm)\b", request)):
+            return self.answer("Your bag is unchanged. Which single dish and quantity should replace it?")
+        cart = await self.run("view_cart")
+        budget = combine(profile, rules)["budget"]
+        cap = budget // qty
+        if is_cheaper_option(request) and len(cart["items"]) == 1:
+            cap = min(cap, cart["items"][0]["price"] - 1)
+        filters = {k: v for k, v in rules.items() if k in SEARCH_KEYS and k != "budget"}
+        choices = []
+        if cap > 0:
+            choices = (await self.run("search_restaurants", q=query, max_price=cap,
+                                      include_other_restaurants=True, **filters))["items"]
+        if not choices:
+            return self.answer(f"No match for {qty} × {query} within ₹{budget}. "
+                               "I kept your bag unchanged. Would you like fewer portions?")
+        selected = choices[0]["id"]
+        await self.run("add_to_cart", dish_id=selected, quantity=qty, restart_version=cart["version"],
+                       constraints=constraint_payload(rules))
+        self.state.clear()
+        self.state.update(last_added=selected, rules=rules, _city=profile["city"], _profile_budget=profile["budget"])
+        return await self.preview()
+
     async def act(self, text, profile):
         self.tools = {t.name for t in (await self.session.list_tools()).tools}
         state = self.state
+        text = normalize_request(text)
+        if state.get("_city") != profile.get("city"):
+            state.clear()
+            state["_city"] = profile.get("city")
+        profile_budget = profile.get("budget")
+        if state.get("_profile_budget") != profile_budget:
+            state.get("rules", {}).pop("budget", None)
+            state.pop("retry", None)
+            state.pop("swap", None)
+            state["_profile_budget"] = profile_budget
         pending = state.pop("pending", None)
+        if state.pop("offer_cheaper", False) and text in ("yes", "yes please", "haan") and not pending:
+            return await self.alternatives("cheaper options", profile, None)
         if approved(text):
             if not pending:
                 return self.answer("Please preview your cart before confirming.")
@@ -665,7 +857,11 @@ class Turn:
             return self.answer(f"Order {order['order_id']} placed for ₹{order['total']}.")
         if text in ("no", "stop", "never mind", "cancel") and pending:
             return self.answer("I haven’t placed an order. Your cart is unchanged.")
-        if text in ("clear cart", "empty cart", "clear my cart"):
+        clear = re.fullmatch(r"(?:please )?(?:clear|empty) (?:the |my )?(?:cart|bag|basket)"
+                             r"(?:,? (?:and then|then|and) (.+))?", text)
+        if clear and clear[1]:
+            return await self.restart_cart(clear[1], profile)
+        if clear:
             await self.run("clear_cart")
             state.clear()
             return self.answer("Your cart is empty.")
@@ -686,13 +882,12 @@ class Turn:
             order = await self.run("cancel_order" if cancel else "track_order",
                                    order_id=(chosen or orders)[0]["order_id"])
             return self.answer(f"Order {order['order_id']} · {order['status']}")
-        if text in ("cart", "view cart", "show cart", "my cart"):
+        if text in ("cart", "view cart", "show cart", "my cart", "bag", "view bag", "show bag", "my bag"):
             cart = await self.run("view_cart")
             return self.answer(f"Your cart total is ₹{cart['total']}.")
         dish = re.search(r"\bd\d{4}\b", text)
-        selection_intents = (
-            "first", "second", "third", "add the first one", "add that", "order that"
-        )
+        selection_intents = {"first":0, "second":1, "third":2, "fourth":3, "fifth":4,
+                             "add the first one":0, "add that":0, "order that":0}
         amount = requested_count(text)
         quantity = 1 if amount is None else amount
         if text in selection_intents and amount is None:
@@ -733,9 +928,27 @@ class Turn:
                 return self.answer("How many would you like?")
             _, restrictions = parse(text)
             rules = merge_rules(state.get("rules", {}), restrictions)
-            await self.run("update_cart_item", dish_id=key, quantity=quantity, constraints=constraint_payload(rules))
-            state["rules"] = rules
-            return await self.preview()
+            return await self.resize(cart, key, quantity, rules, profile)
+        if is_increment_more(text) and not browsing:
+            cart = await self.run("view_cart")
+            items = cart["items"]
+            if not items:
+                return self.answer("Your cart is empty. Which dish would you like to add?")
+            last = state.get("last_added")
+            target = next((i for i in items if i["id"] == last), None)
+            if target is None and len(items) == 1:
+                target = items[0]
+            if target is None:
+                return self.answer("Which item should I add one more of? Please give its dish ID.")
+            new_qty = target["quantity"] + 1
+            if new_qty > 100:
+                return self.answer("That quantity exceeds the limit (100).")
+            return await self.resize(cart, target["id"], new_qty, state.get("rules", {}), profile)
+        if is_cheaper_option(text) and (state.get("last_added") or state.get("retry") or not parse(text)[0]):
+            return await self.alternatives(text, profile, amount)
+        swap = re.fullmatch(r"swap in (d\d{4})", text)
+        if swap:
+            return await self.pick_swap(swap[1].upper())
         if re.search(r"\b(?:swap|replace|switch)\b", cmd) or re.match(r"change\b", cmd):
             return await self.replace_item(cmd, text, profile, browsing)
 
@@ -744,7 +957,7 @@ class Turn:
         add = re.match(r"(?:yes,? )?(order|add|get me|mangwa|bhai .*mangwa|i want|buy|take)\b", text)
         selected = None
         if text in selection_intents:
-            index = {"second":1, "third":2}.get(text, 0)
+            index = selection_intents[text]
             choices = state.get("choices", [])
             if index >= len(choices):
                 return self.answer("Which dish would you like?")
@@ -753,18 +966,37 @@ class Turn:
                 state.pop("choice_quantity", None)
         if dish and add and not browsing:
             selected = dish[0].upper()
+        if selected and state.get("swap") and text in selection_intents:
+            return await self.pick_swap(selected)
+        if add and not browsing and not selected:
+            name = text[add.end():].strip()
+            matches = state.get("names", {}).get(name, [])
+            if len(matches) > 1:
+                return self.answer("Several dishes have that name. Which result number would you like?")
+            if matches:
+                selected = matches[0]
+                if state.get("swap"):
+                    return await self.pick_swap(selected)
+            elif state.get("swap") and q and len(name.split()) > 1 and name.startswith(q + " "):
+                return self.answer("That dish isn't among the replacements. Which listed option would you like?")
         if not selected and not restaurant:
             model_q, extra = await interpret(text, self.usage)
             if self.usage.get("model_failed"):
                 return self.planner_error_answer()
-            if query_is_grounded(model_q, text):
+            if query_is_grounded(model_q, text) and not (q and q in CUISINE_KEYWORDS):
                 q = model_q
+            if q and not parsed.get("cuisine") and extra.get("cuisine", "").lower() not in text:
+                extra.pop("cuisine", None)
             parsed = merge_rules(parsed, extra)
             if self.usage.get("fallback_requires_selection"):
                 add = None
         if not 1 <= quantity <= 100:
             return self.answer("Please specify one whole quantity from 1 to 100.")
-        rules = merge_rules(state.get("rules", {}), parsed)
+        previous = state.get("rules", {}).copy()
+        if not selected:
+            for key in ("city", "cuisine", "min_rating"):
+                previous.pop(key, None)
+        rules = merge_rules(previous, parsed)
         state["rules"] = rules
         if not selected:
             if not q and not restaurant and parsed == combine({}):
@@ -776,6 +1008,13 @@ class Turn:
             filters["q"] = q
             if "budget" in filters:
                 filters["max_price"] = filters.pop("budget")
+            if "city" in filters:
+                requested_city = filters["city"]
+                if requested_city not in COMMERCE_CENTERS:
+                    return self.answer(
+                        f"I don't have restaurant listings for {requested_city}. "
+                        f"Try one of: {', '.join(COMMERCE_CENTERS)}."
+                    )
             if quantity > 1 and not browsing:
                 budget = profile.get("budget", 500)
                 ceiling = min(budget, rules.get("budget", budget))
@@ -784,11 +1023,13 @@ class Turn:
                                         issue="BUDGET_EXCEEDED")
                 filters["max_price"] = ceiling // quantity
             if restaurant:
+                filters.pop("city", None)
                 found = await self.run("get_menu", restaurant_id=restaurant[0].upper(), **filters)
             else:
                 found = await self.run("search_restaurants", **filters)
             items = found["items"]
-            state["choices"] = [d["id"] for d in items]
+            self.remember_choices(items)
+            state["last_query"] = q
             if quantity > 1:
                 state["choice_quantity"] = quantity
             else:
@@ -796,8 +1037,7 @@ class Turn:
             if not items:
                 if quantity > 1 and not browsing:
                     return self.answer(f"I found no match for {quantity} within your budget of ₹{ceiling}. "
-                                       "Would you like fewer items or a different dish? "
-                                       "Orders above ₹2,000 require a second confirmation.",
+                                       "Would you like fewer items or a different dish?",
                                        issue="BUDGET_EXCEEDED")
                 allergies = combine(profile, rules)["excluded_allergens"]
                 for ingredient, allergen in (("prawn", "shellfish"), ("crab", "shellfish"),
@@ -819,8 +1059,9 @@ class Turn:
                     terms.append("allergen restrictions")
                 reason = " with your " + ", ".join(terms) if terms else ""
                 item = q or "that request"
+                city_name = filters.get("city") or profile.get("city", "your city")
                 return self.answer(
-                    f"I couldn't find {item}{reason} in {profile.get('city', 'your city')}. "
+                    f"I couldn't find {item}{reason} in {city_name}. "
                     "Would you like to try a different dish, relax a filter, or give me a budget?"
                 )
             if browsing or (not add and not re.search(r"for " + COUNT + r"$", text)):
@@ -833,7 +1074,18 @@ class Turn:
                     note = f"Prices per portion. {quantity} portions must fit ₹{ceiling} in total.\n"
                 return self.answer(f"{note}{options}\nWhich would you like to add?")
             selected = items[0]["id"]
-        await self.run("add_to_cart", dish_id=selected, quantity=quantity, constraints=constraint_payload(rules))
+        cart = await self.run("view_cart") if selected == state.get("last_added") else None
+        try:
+            await self.run("add_to_cart", dish_id=selected, quantity=quantity, constraints=constraint_payload(rules))
+        except Blocked as exc:
+            if cart and str(exc) == "BUDGET_EXCEEDED":
+                current = next((d for d in cart["items"] if d["id"] == selected), None)
+                if current:
+                    reply = self.budget_reply(cart, selected, current["quantity"] + quantity, rules, profile)
+                    if reply:
+                        return reply
+            raise
+        state["last_added"] = selected
         return await self.preview()
 
 
@@ -848,7 +1100,8 @@ async def respond(message: str, token: str, uid: str, profile=None, emit=None) -
             except Blocked as exc:
                 error = str(exc)
                 reply = {
-                    "BUDGET_EXCEEDED": "That exceeds your budget. Would you like fewer items or a cheaper dish? Orders above ₹2,000 require a second confirmation.",
+                    "CART_CHANGED": "Your bag has changed. Please review it and try again.",
+                    "BUDGET_EXCEEDED": "That exceeds your budget. Your bag is unchanged. Would you like a cheaper option?",
                     "ALLERGEN_CONFLICT": "I can’t add that because of an allergen. Try another dish?",
                     "DIET_VIOLATION": "That conflicts with your diet. Would you like another option?",
                     "MULTIPLE_RESTAURANTS": "Your bag already has dishes from another restaurant. Clear your bag before adding from a different restaurant.",

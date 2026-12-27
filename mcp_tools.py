@@ -141,12 +141,13 @@ async def execute(ctx, name, args):
 
 
 async def search_restaurants(ctx: Context, q: str = "", cuisine: str | None = None,
-                             min_rating: float | None = None, max_price: int | None = None,
-                             max_eta_minutes: int | None = None, min_spice_level: int = 1,
-                             max_spice_level: int | None = None, diet: str | None = None,
-                             excluded_allergens: list[str] = [], limit: int = 5,
-                             include_other_restaurants: bool = False) -> RestaurantSearchResult:
-    """Find open restaurants and matching dishes in the account city. Prices in INR."""
+                              min_rating: float | None = None, max_price: int | None = None,
+                              max_eta_minutes: int | None = None, min_spice_level: int = 1,
+                              max_spice_level: int | None = None, diet: str | None = None,
+                              excluded_allergens: list[str] = [], limit: int = 5,
+                              include_other_restaurants: bool = False,
+                              city: str | None = None) -> RestaurantSearchResult:
+    """Browse open restaurants in the selected city. Ordering uses the profile city."""
     data = await execute(ctx, "search_restaurants", locals())
     return RestaurantSearchResult.model_validate(data).model_dump(exclude_none=True)
 
@@ -162,8 +163,8 @@ async def get_menu(ctx: Context, restaurant_id: str, q: str = "", cuisine: str |
 
 
 async def add_to_cart(ctx: Context, dish_id: str, quantity: int = 1,
-                      constraints: Constraints | None = None) -> CartResult:
-    """Add a dish such as D0001 with the user's temporary restrictions."""
+                      constraints: Constraints | None = None, restart_version: int | None = None) -> CartResult:
+    """Add a dish. Only for explicit clear-and-add requests, pass the current cart version as restart_version."""
     data = await execute(ctx, "add_to_cart", locals())
     return CartResult.model_validate(data).model_dump(exclude_none=True)
 
@@ -176,7 +177,8 @@ async def update_cart_item(ctx: Context, dish_id: str, quantity: int,
 
 
 async def replace_cart_item(ctx: Context, old_dish_id: str, new_dish_id: str,
-                            quantity: int = 1, constraints: Constraints | None = None) -> CartResult:
+                            quantity: int = 1, constraints: Constraints | None = None,
+                            expected_version: int | None = None) -> CartResult:
     """Atomically replace an existing dish in the cart with a new dish."""
     data = await execute(ctx, "replace_cart_item", locals())
     return CartResult.model_validate(data).model_dump(exclude_none=True)

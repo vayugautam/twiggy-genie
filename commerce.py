@@ -114,18 +114,19 @@ def violation(r, d, rules, city):
         return "SPICE_MISMATCH"
 
 
-def catalogue(db, profile, ids=None, rid=None):
+def catalogue(db, profile, ids=None, rid=None, city=None):
     query = select(restaurants.c.data, dishes.c.data).select_from(restaurants.join(dishes))
+    target_city = city or profile["city"]
     if ids is not None:
         query = query.where(dishes.c.id.in_(list(ids))).with_for_update(read=True)
     else:
-        query = query.where(restaurants.c.city == profile["city"])
+        query = query.where(restaurants.c.city == target_city)
         if rid:
             query = query.where(restaurants.c.id == rid)
     for r, d in db.execute(query):
         yield r, {**{k: d[k] for k in DISH_FIELDS}, "restaurant_name": r["name"],
                   "restaurant_rating": r["rating"], "cuisine": r["cuisine"],
-                  "eta_minutes": eta(r, d, profile)}
+                  "eta_minutes": eta(r, d, profile if target_city == profile["city"] else {"city": target_city})}
 
 
 def search(db, profile, args, menu):
@@ -142,20 +143,20 @@ def search(db, profile, args, menu):
     if min_rating is not None and not 0 <= min_rating <= 5:
         raise HTTPException(422, "INVALID_ARGUMENTS")
     cuisine = (args.get("cuisine") or "").strip().lower()
+    city = args.get("city") or profile["city"]
     words = (args.get("q") or "").lower().split()
     result = []
-    for r, d in catalogue(db, profile, rid=rid):
+    for r, d in catalogue(db, profile, rid=rid, city=city):
         if min_rating is not None and r["rating"] < min_rating:
             continue
         if cuisine and cuisine not in r["cuisine"].lower():
             continue
         text = d["name"].lower()
-        # A single food word in a venue name must not match its entire menu.
         venue_match = len(words) > 1 and " ".join(words) in r["name"].lower()
         cuisine_match = " ".join(words) == r["cuisine"].lower()
         if any(term in d["name"].lower() for term in ("brownie","rasmalai","custard","gulab jamun")):
             text += " dessert"
-        if (venue_match or cuisine_match or all(w in text for w in words)) and not violation(r, d, rules, profile["city"]):
+        if (venue_match or cuisine_match or all(w in text for w in words)) and not violation(r, d, rules, city):
             if d["price"] <= rules["budget"]:
                 result.append(d)
     result.sort(key=lambda d: (-d["rating"], d["eta_minutes"], d["price"], d["id"]))
@@ -273,6 +274,11 @@ def transact(uid, name, args):
             return save(summarize(db, profile, state, False))
         if name in ("add_to_cart", "update_cart_item"):
             item = Add(**args)
+            if name == "add_to_cart" and args.get("restart_version") is not None:
+                if args["restart_version"] != state["version"]:
+                    raise HTTPException(409, "CART_CHANGED")
+                lines.clear()
+                state["constraints"] = {}
             if name == "update_cart_item" and item.dish_id not in lines:
                 raise HTTPException(404, "ITEM_NOT_FOUND")
             qty = item.quantity + (lines.get(item.dish_id, 0) if name == "add_to_cart" else 0)
@@ -285,6 +291,8 @@ def transact(uid, name, args):
             return save(summarize(db, profile, state))
         if name == "replace_cart_item":
             rep = Replace(**args)
+            if args.get("expected_version") is not None and args["expected_version"] != state["version"]:
+                raise HTTPException(409, "CART_CHANGED")
             if rep.old_dish_id not in lines:
                 raise HTTPException(404, "ITEM_NOT_FOUND")
             lines.pop(rep.old_dish_id)
