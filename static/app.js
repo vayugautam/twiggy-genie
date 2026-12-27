@@ -155,10 +155,9 @@ async function start(token,onboard=false){
 }
 function preferences(){
   const form=node("form",null,"pref-form");
-  form.append(node("p","Tailor your delivery city, dietary rules, and spending limits for Genie.","modal-sub"));
 
   const topGrid=node("div",null,"pref-grid");
-  const cityLabel=node("label","City");
+  const cityLabel=node("label","Delivery city");
   const citySelect=node("select");
   citySelect.name="city";
   for(const c of ["Bengaluru","Mumbai","Delhi","Hyderabad","Chennai","Pune"]){
@@ -167,7 +166,7 @@ function preferences(){
   citySelect.value=profile.city??"Bengaluru";
   cityLabel.append(citySelect);
 
-  const budgetLabel=node("label","Max budget");
+  const budgetLabel=node("label","Budget per order");
   const budgetWrap=node("div",null,"currency-wrap");
   budgetWrap.append(node("span","₹"));
   const budgetInput=node("input");
@@ -184,7 +183,7 @@ function preferences(){
   const presetButtons=[];
   const syncPresets=()=>{
     const current=Number(budgetInput.value);
-    presetButtons.forEach(b=>b.classList.toggle("active",Number(b.dataset.amount)===current));
+    presetButtons.forEach(b=>b.setAttribute("aria-pressed",String(Number(b.dataset.amount)===current)));
   };
   for(const amt of [300,500,1000,2000]){
     const chip=button("₹"+amt.toLocaleString("en-IN"),()=>{
@@ -197,16 +196,16 @@ function preferences(){
   }
   budgetInput.addEventListener("input",syncPresets);
   syncPresets();
-  budgetLabel.append(presets);
-  topGrid.append(cityLabel,budgetLabel);
+  topGrid.append(cityLabel,budgetLabel,presets);
   form.append(topGrid);
 
   const addressLabel=node("label","Delivery address");
   const addressInput=node("input");
   addressInput.name="address";
-  addressInput.placeholder="Optional — e.g. Indiranagar, 100 Feet Rd";
+  addressInput.placeholder="Flat, street and neighbourhood";
+  addressInput.autocomplete="street-address";
   addressInput.value=profile.address??"";
-  addressLabel.append(addressInput,node("small","Leave blank to use city-centre simulated delivery estimates.","hint"));
+  addressLabel.append(node("span"," (optional)","hint"),addressInput,node("small","Without an address, estimates use the city centre.","hint"));
   form.append(addressLabel);
 
   const dietSet=node("fieldset",null,"pref-section");
@@ -214,9 +213,9 @@ function preferences(){
   const dietGrid=node("div",null,"diet-grid");
   const dietMeta=[
     ["veg","Vegetarian","No meat or egg"],
-    ["jain","Jain","Pure veg · no root veg"],
-    ["eggetarian","Eggetarian","Vegetarian + egg"],
-    ["nonveg","Non-veg","All dishes"]
+    ["jain","Jain","Jain-friendly dishes"],
+    ["eggetarian","Eggetarian","Includes eggs"],
+    ["nonveg","Non-veg","Includes meat"]
   ];
   const dietCards=[];
   const syncDiet=()=>{
@@ -259,7 +258,7 @@ function preferences(){
     chip.append(check,node("span",allergenLabels[a]));
     allergenGrid.append(chip);
   }
-  allergenSet.append(allergenGrid,node("small","Selected ingredients are blocked across search, menus, and checkout.","hint"));
+  allergenSet.append(allergenGrid,node("small","Genie excludes dishes marked with these allergens.","hint"));
   form.append(allergenSet);
 
   const actions=node("div",null,"modal-actions");
